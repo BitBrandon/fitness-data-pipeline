@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, BASE } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 
 /* ── types ── */
@@ -128,7 +128,7 @@ export default function ControlPanel() {
   async function purge(table: string) {
     setPurging(table);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001"}/debug/purge/${table}`, {
+      const res = await fetch(`${BASE}/debug/purge/${table}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });

@@ -1,21 +1,41 @@
-from src.storage.sheets_client import get_or_create_prepared_worksheet
+import base64
+import hashlib
+import hmac
+import os
 
-
-SPREADSHEET_NAME = "fitness_data"
-USERS_WORKSHEET = "users"
+from src.storage import db
 
 
 def normalize_username(username):
     return str(username).strip().lower()
 
 
-def get_users_worksheet():
-    return get_or_create_prepared_worksheet(SPREADSHEET_NAME, USERS_WORKSHEET)
+# ── Password hashing (stdlib scrypt, no extra dependency) ────────────────────
 
+_SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
+
+
+def hash_password(password):
+    salt = os.urandom(16)
+    digest = hashlib.scrypt(str(password).encode(), salt=salt, **_SCRYPT)
+    return "scrypt$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(digest).decode()
+
+
+def verify_password(password, stored_hash):
+    try:
+        _, salt_b64, digest_b64 = str(stored_hash).split("$")
+        salt = base64.b64decode(salt_b64)
+        expected = base64.b64decode(digest_b64)
+    except ValueError:
+        return False
+    digest = hashlib.scrypt(str(password).encode(), salt=salt, **_SCRYPT)
+    return hmac.compare_digest(digest, expected)
+
+
+# ── Users table ──────────────────────────────────────────────────────────────
 
 def get_users():
-    sheet = get_users_worksheet()
-    return sheet.get_all_records(numericise_ignore=["all"])
+    return db.read_rows("users", order_by="username")
 
 
 def get_user_record(username):
@@ -28,24 +48,12 @@ def get_user_record(username):
     return None
 
 
-def get_user_row(username):
-    normalized_username = normalize_username(username)
-    records = get_users()
-
-    for index, record in enumerate(records, start=2):
-        if normalize_username(record.get("username")) == normalized_username:
-            return index
-
-    return None
-
-
 def user_exists(username):
     return get_user_record(username) is not None
 
 
 def create_user(username, password):
     normalized_username = normalize_username(username)
-    password = str(password)
 
     if not normalized_username:
         raise ValueError("Username cannot be empty")
@@ -53,23 +61,33 @@ def create_user(username, password):
     if user_exists(normalized_username):
         return False
 
-    sheet = get_users_worksheet()
-    sheet.append_row([normalized_username, password, ""])
+    db.write_rows("users", [{
+        "username": normalized_username,
+        "password_hash": hash_password(password),
+        "csv_path": "",
+        "hevy_api_key": "",
+    }], mode="ignore")
     return True
+
+
+def set_user_password(username, password):
+    db.write_rows("users", [{
+        "username": normalize_username(username),
+        "password_hash": hash_password(password),
+    }])
 
 
 def validate_user_password(username, password):
     record = get_user_record(username)
-    password = str(password)
 
     if not record:
         return False
 
-    return str(record.get("password")) == password
+    return verify_password(password, record.get("password_hash"))
 
 
 def get_user_hevy_api_key(username: str) -> str | None:
-    """Return the user's Hevy API key from the users sheet, or None if not set."""
+    """Return the user's Hevy API key, or None if not set."""
     record = get_user_record(username)
     if not record:
         return None
@@ -88,14 +106,13 @@ def get_user_csv_path(username):
 
 
 def set_user_csv_path(username, csv_path):
-    row_number = get_user_row(username)
-
-    if row_number is None:
+    if not user_exists(username):
         return False
 
-    sheet = get_users_worksheet()
-    normalized_path = str(csv_path).strip()
-    sheet.update_cell(row_number, 3, normalized_path)
+    db.write_rows("users", [{
+        "username": normalize_username(username),
+        "csv_path": str(csv_path).strip(),
+    }])
     return True
 
 

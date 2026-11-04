@@ -27,7 +27,6 @@ HEALTH_API = "https://health.googleapis.com/v4"
 _MAX_HR_BPM    = 250    # no human heart beats above this
 _MIN_HR_BPM    = 20     # below this is a sensor error
 _MAX_KCAL_DAY  = 8_000  # no normal day exceeds this
-_MIN_KCAL_DAY  = 100    # below this the API probably returned 0 or a fragment
 _MAX_SLEEP_H   = 20     # sleeping more than this is an error
 _MIN_SLEEP_MIN = 30     # ignore fragments under 30 min
 
@@ -70,33 +69,44 @@ def _civil_dt(dt):
     }
 
 
-_MAX_DAYS_PER_REQUEST = 60  # Google Health API returns 400 for ranges > ~60 days
+# Max range per dailyRollUp request (developers.google.com/health/data-types):
+# 90 days for most types, 14 for these. Wider ranges return 400/500.
+_MAX_DAYS_PER_REQUEST = 60
+_SHORT_RANGE_TYPES = {"heart-rate", "total-calories", "active-minutes"}
+_SHORT_RANGE_DAYS = 14
 
 
 def _daily_rollup_single(creds, data_type, start_dt, end_dt) -> list:
-    """Single ranged POST to dailyRollUp."""
+    """Ranged POST to dailyRollUp, following nextPageToken (heart-rate pages at 14 days)."""
     body = {"range": {"start": _civil_dt(start_dt), "end": _civil_dt(end_dt)}}
-    resp = requests.post(
-        f"{HEALTH_API}/users/me/dataTypes/{data_type}/dataPoints:dailyRollUp",
-        headers={"Authorization": f"Bearer {creds.token}"},
-        json=body,
-        timeout=30,
-    )
-    resp.raise_for_status()
-    return resp.json().get("rollupDataPoints", [])
+    points: list = []
+    while True:
+        resp = requests.post(
+            f"{HEALTH_API}/users/me/dataTypes/{data_type}/dataPoints:dailyRollUp",
+            headers={"Authorization": f"Bearer {creds.token}"},
+            json=body,
+            timeout=30,
+        )
+        resp.raise_for_status()
+        raw = resp.json()
+        points.extend(raw.get("rollupDataPoints", []))
+        if not raw.get("nextPageToken"):
+            return points
+        body["pageToken"] = raw["nextPageToken"]
 
 
 def _daily_rollup(creds, data_type, days) -> list:
-    """Fetch daily rollup, chunking into ≤60-day windows to stay within API limits."""
+    """Fetch daily rollup, chunking into windows to stay within API limits."""
     now    = datetime.now(timezone.utc)
     end_dt = now + timedelta(days=1)
     all_points: list = []
+    max_days_per_request = _SHORT_RANGE_DAYS if data_type in _SHORT_RANGE_TYPES else _MAX_DAYS_PER_REQUEST
 
-    # Walk backwards in 60-day chunks
+    # Walk backwards in chunks
     remaining = days
     chunk_end = end_dt
     while remaining > 0:
-        chunk_days  = min(remaining, _MAX_DAYS_PER_REQUEST)
+        chunk_days  = min(remaining, max_days_per_request)
         chunk_start = chunk_end - timedelta(days=chunk_days)
         pts = _daily_rollup_single(creds, data_type, chunk_start, chunk_end)
         logger.info("[google-health] %s chunk %d days → %d points", data_type, chunk_days, len(pts))
@@ -116,41 +126,25 @@ def _point_date(point):
     return f"{d['year']:04d}-{d['month']:02d}-{d['day']:02d}"
 
 
-def _extract_numeric(point, *candidate_paths):
-    """
-    Try each (field, subfield) pair in order and return the first non-zero float found.
-    Logs the full point when all candidates miss so we can diagnose field-name changes.
-    """
-    for field, subfield in candidate_paths:
-        container = point.get(field, {})
-        val = container.get(subfield, 0) if isinstance(container, dict) else 0
-        if val:
-            return float(val)
-
-    logger.warning("_extract_numeric: all candidates missed. Full point=%s | tried=%s",
-                   point, candidate_paths)
-    return 0.0
+def _fetch_rollup_by_date(creds, slug, days) -> dict:
+    """Daily rollup as {date: point}; {} if the data type is unavailable."""
+    try:
+        return {_point_date(p): p for p in _daily_rollup(creds, slug, days)}
+    except requests.HTTPError as e:
+        logger.warning("[google-health] '%s' not available: %s", slug, e)
+        return {}
 
 
-# Active-energy-burned is more reliable than total-calories for per-day rollup
-_CALORIES_SLUGS = (
-    "active-energy-burned",  # active calories only — reliable per-day rollup
-    "total-calories",        # BMR + active — often returns period totals, not per-day
-)
-
-
-def _fetch_calories(creds, days):
-    """Try known calorie slugs in order; return {date: point} for the first that works."""
-    for slug in _CALORIES_SLUGS:
-        try:
-            pts = _daily_rollup(creds, slug, days)
-            if pts:
-                logger.info("calories fetched via slug '%s' (%d points)", slug, len(pts))
-                return slug, {_point_date(p): p for p in pts}
-        except requests.HTTPError as e:
-            logger.debug("calories slug '%s' failed: %s", slug, e)
-    logger.warning("No calories data type found for this device/account.")
-    return None, {}
+def _kcal(points, date, field) -> float:
+    """kcalSum for a date, or 0 if missing / outside sanity bounds."""
+    if date not in points:
+        return 0.0
+    value = float(points[date].get(field, {}).get("kcalSum", 0) or 0)
+    if value > _MAX_KCAL_DAY:
+        logger.warning("[activity] date=%s %s=%.0f exceeds max %d — skipping. point=%s",
+                       date, field, value, _MAX_KCAL_DAY, points[date])
+        return 0.0
+    return round(value, 1)
 
 
 def _sum_active_minutes(point):
@@ -166,84 +160,79 @@ def _sum_active_minutes(point):
     return total
 
 
+def _azm(points, date) -> dict:
+    """Active Zone Minutes per heart-rate zone, as reported by the API."""
+    azm = points.get(date, {}).get("activeZoneMinutes", {})
+    fat_burn = int(azm.get("sumInFatBurnHeartZone", 0) or 0)
+    cardio   = int(azm.get("sumInCardioHeartZone", 0) or 0)
+    peak     = int(azm.get("sumInPeakHeartZone", 0) or 0)
+    return {
+        "azm_total":    fat_burn + cardio + peak,
+        "azm_fat_burn": fat_burn,
+        "azm_cardio":   cardio,
+        "azm_peak":     peak,
+    }
+
+
 def fetch_daily_activity(days=30):
-    """Return list of dicts with date, steps, calories, active_minutes."""
+    """Return list of dicts with date, steps, calories (total, as Fitbit shows), active_calories,
+    active_minutes, distance_km and active zone minutes."""
     creds = get_credentials()
 
     steps_points  = {_point_date(p): p for p in _daily_rollup(creds, "steps", days)}
-    slug, cal_points = _fetch_calories(creds, days)
+    total_points  = _fetch_rollup_by_date(creds, "total-calories", days)        # BMR + active
+    active_cal_pts = _fetch_rollup_by_date(creds, "active-energy-burned", days)  # active only
+    active_points = _fetch_rollup_by_date(creds, "active-minutes", days)
+    distance_pts  = _fetch_rollup_by_date(creds, "distance", days)
+    azm_points    = _fetch_rollup_by_date(creds, "active-zone-minutes", days)
 
-    active_points: dict = {}
-    try:
-        pts = _daily_rollup(creds, "active-minutes", days)
-        active_points = {_point_date(p): p for p in pts}
-    except requests.HTTPError as e:
-        logger.debug("active-minutes not available: %s", e)
-
-    all_dates = sorted(set(steps_points) | set(cal_points))
+    all_dates = sorted(set(steps_points) | set(total_points))
     rows = []
 
     for date in all_dates:
         steps = int(steps_points[date].get("steps", {}).get("countSum", 0)) if date in steps_points else 0
-
-        calories = 0.0
-        if date in cal_points:
-            p = cal_points[date]
-            raw_cal = _extract_numeric(p,
-                ("activeEnergyBurned", "kcalSum"),  # active-energy-burned slug
-                ("totalCalories",      "kcalSum"),  # total-calories slug
-            )
-            # Sanity check: per-day calories outside normal range → skip
-            if raw_cal > _MAX_KCAL_DAY:
-                logger.warning("[activity] date=%s calories=%.0f exceeds max %d — "
-                               "possible period total in kcalSum, raw point=%s",
-                               date, raw_cal, _MAX_KCAL_DAY, p)
-                raw_cal = 0.0
-            elif raw_cal < _MIN_KCAL_DAY and raw_cal > 0:
-                logger.debug("[activity] date=%s calories=%.0f below min %d — keeping",
-                             date, raw_cal, _MIN_KCAL_DAY)
-            calories = round(raw_cal, 1)
-
+        calories = _kcal(total_points, date, "totalCalories")
+        active_calories = _kcal(active_cal_pts, date, "activeEnergyBurned")
         active_minutes = _sum_active_minutes(active_points[date]) if date in active_points else 0
+        distance_mm = float(distance_pts.get(date, {}).get("distance", {}).get("millimetersSum", 0) or 0)
 
         if steps == 0 and calories == 0.0:
             continue
 
         rows.append({
-            "date":           date,
-            "steps":          steps,
-            "calories":       calories,
-            "active_minutes": active_minutes,
+            "date":            date,
+            "steps":           steps,
+            "calories":        calories,
+            "active_minutes":  active_minutes,
+            "active_calories": active_calories,
+            "distance_km":     round(distance_mm / 1_000_000, 2),
+            **_azm(azm_points, date),
         })
 
     logger.info("[activity] returning %d rows for %d days", len(rows), days)
     return rows
 
 
-# Known Google Health API slugs for heart rate — try in order
-_HR_SLUGS = ("heart-rate", "heart_rate", "heartRate")
-
-
 def _fetch_hr_points(creds, days) -> list:
-    """Try known heart-rate slugs; return points or [] if none work. Never raises."""
-    for slug in _HR_SLUGS:
-        try:
-            pts = _daily_rollup(creds, slug, days)
-            logger.info("[heart-rate] slug '%s' → %d points", slug, len(pts))
-            return pts
-        except Exception as e:
-            logger.warning("[heart-rate] slug '%s' failed: %s", slug, e)
-            continue
-    logger.warning("[heart-rate] all slugs failed — skipping HR sync (no wearable data or unsupported type)")
-    return []
+    """Return heart-rate rollup points or [] on failure. Never raises."""
+    try:
+        pts = _daily_rollup(creds, "heart-rate", days)
+        logger.info("[heart-rate] %d points", len(pts))
+        return pts
+    except Exception as e:
+        logger.warning("[heart-rate] fetch failed: %s", e)
+        return []
 
 
 def fetch_heart_rate(days=30):
-    """Return list of dicts with date, hr_avg, hr_max, hr_min."""
+    """Return list of dicts with date, hr_avg, hr_max, hr_min, resting_hr."""
     creds = get_credentials()
     all_points = _fetch_hr_points(creds, days)
-    if not all_points:
-        return []
+    resting = {
+        d: float(v["beatsPerMinute"])
+        for d, v in _list_daily(creds, "daily-resting-heart-rate", "dailyRestingHeartRate", days).items()
+        if v.get("beatsPerMinute")
+    }
 
     # Deduplicate by date — keep the most recent occurrence (last in list)
     by_date: dict[str, dict] = {}
@@ -255,9 +244,7 @@ def fetch_heart_rate(days=30):
         hr = point.get("heartRate", {})
         avg = hr.get("beatsPerMinuteAvg", 0)
         if not avg:
-            logger.debug("[heart-rate] date=%s no beatsPerMinuteAvg in heartRate=%s", date, hr)
-            # Log full point so we can see what fields ARE present
-            logger.info("[heart-rate] full point for %s: %s", date, point)
+            logger.info("[heart-rate] date=%s no beatsPerMinuteAvg, point=%s", date, point)
             continue
 
         avg_f = float(avg)
@@ -268,74 +255,179 @@ def fetch_heart_rate(days=30):
             continue
 
         rows.append({
-            "date":   date,
-            "hr_avg": round(avg_f, 1),
-            "hr_max": round(float(hr.get("beatsPerMinuteMax", avg_f)), 1),
-            "hr_min": round(float(hr.get("beatsPerMinuteMin", avg_f)), 1),
+            "date":       date,
+            "hr_avg":     round(avg_f, 1),
+            "hr_max":     round(float(hr.get("beatsPerMinuteMax", avg_f)), 1),
+            "hr_min":     round(float(hr.get("beatsPerMinuteMin", avg_f)), 1),
+            "resting_hr": resting.get(date),
         })
 
     logger.info("[heart-rate] returning %d valid rows (skipped out-of-bounds)", len(rows))
     return rows
 
 
-def fetch_sleep(days=30):
-    """Return list of dicts with date, duration_hours, deep_min, light_min, rem_min, awake_min."""
-    creds = get_credentials()
+def _parse_utc(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
-    resp = requests.get(
-        f"{HEALTH_API}/users/me/dataTypes/sleep/dataPoints",
-        headers={"Authorization": f"Bearer {creds.token}"},
-        timeout=30,
+
+def _local_dt(utc_str: str, offset_str: str) -> datetime:
+    """UTC timestamp shifted by the API's per-point offset (e.g. '3600s') → local wall time."""
+    offset_s = int(float((offset_str or "0s").rstrip("s")))
+    return _parse_utc(utc_str) + timedelta(seconds=offset_s)
+
+
+def _minutes(v) -> int:
+    """Some older Fitbit points report these fields in seconds; > 1440 can't be valid minutes."""
+    v = int(v or 0)
+    return v // 60 if v > 24 * 60 else v
+
+
+def _list_points(creds, data_type, cutoff_date, date_of) -> list:
+    """Page through a dataType's dataPoints (newest first) until a page reaches cutoff_date.
+
+    date_of(point) → 'YYYY-MM-DD...' string; ISO strings compare correctly as text.
+    """
+    points: list = []
+    page_token = None
+    while True:
+        params = {"pageToken": page_token} if page_token else {}
+        resp = requests.get(
+            f"{HEALTH_API}/users/me/dataTypes/{data_type}/dataPoints",
+            headers={"Authorization": f"Bearer {creds.token}"},
+            params=params,
+            timeout=30,
+        )
+        resp.raise_for_status()
+        raw = resp.json()
+        page = raw.get("dataPoints", [])
+        points.extend(page)
+        page_token = raw.get("nextPageToken")
+
+        oldest = min((date_of(p) for p in page), default="")
+        if not page_token or not oldest or oldest < cutoff_date:
+            break
+
+    logger.info("[google-health] %s list → %d dataPoints", data_type, len(points))
+    return points
+
+
+def _list_sleep_points(creds, cutoff) -> list:
+    return _list_points(
+        creds, "sleep", cutoff.strftime("%Y-%m-%d"),
+        lambda p: p.get("sleep", {}).get("interval", {}).get("startTime", ""),
     )
-    resp.raise_for_status()
-    raw = resp.json()
-    data_points = raw.get("dataPoints", [])
-    logger.info("[sleep] raw response has %d dataPoints", len(data_points))
-    if data_points:
-        logger.info("[sleep] first dataPoint keys=%s | value=%s", list(data_points[0].keys()), data_points[0])
+
+
+def _civil_date(d) -> str:
+    return f"{d['year']:04d}-{d['month']:02d}-{d['day']:02d}"
+
+
+def _list_daily(creds, data_type, field, days) -> dict:
+    """List a 'Daily' data type (one point per day) as {date: payload}; {} on failure."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+    try:
+        points = _list_points(creds, data_type, cutoff, lambda p: _civil_date(p[field]["date"]))
+    except (requests.HTTPError, KeyError) as e:
+        logger.warning("[google-health] '%s' not available: %s", data_type, e)
+        return {}
+    by_date = {_civil_date(p[field]["date"]): p[field] for p in points if field in p}
+    return {d: v for d, v in by_date.items() if d >= cutoff}
+
+
+def fetch_daily_health(days=30):
+    """Return list of dicts with date, hrv_ms, spo2_avg/min/max, respiratory_rate."""
+    creds = get_credentials()
+    hrv  = _list_daily(creds, "daily-heart-rate-variability", "dailyHeartRateVariability", days)
+    spo2 = _list_daily(creds, "daily-oxygen-saturation", "dailyOxygenSaturation", days)
+    resp = _list_daily(creds, "daily-respiratory-rate", "dailyRespiratoryRate", days)
+
+    rows = []
+    for date in sorted(set(hrv) | set(spo2) | set(resp)):
+        h, s, r = hrv.get(date, {}), spo2.get(date, {}), resp.get(date, {})
+        rows.append({
+            "date":             date,
+            "hrv_ms":           h.get("averageHeartRateVariabilityMilliseconds"),
+            "spo2_avg":         s.get("averagePercentage"),
+            "spo2_min":         s.get("lowerBoundPercentage"),
+            "spo2_max":         s.get("upperBoundPercentage"),
+            "respiratory_rate": r.get("breathsPerMinute"),
+        })
+    logger.info("[health] returning %d rows", len(rows))
+    return rows
+
+
+def fetch_weight(days=90):
+    """Return list of dicts with date, weight (kg) logged in Google Health / Fitbit.
+
+    Several entries on one day → keep the latest.
+    """
+    creds = get_credentials()
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+
+    def date_of(p):
+        return _civil_date(p["weight"]["sampleTime"]["civilTime"]["date"])
+
+    try:
+        points = _list_points(creds, "weight", cutoff, date_of)
+    except requests.HTTPError as e:
+        logger.warning("[weight] not available: %s", e)
+        return []
+
+    by_date: dict[str, tuple] = {}
+    for p in points:
+        sample = p.get("weight", {})
+        grams = sample.get("weightGrams")
+        if not grams:
+            continue
+        date = date_of(p)
+        when = sample["sampleTime"].get("physicalTime", "")
+        if date not in by_date or when > by_date[date][0]:
+            by_date[date] = (when, round(float(grams) / 1000, 1))
+
+    rows = [{"date": d, "weight": w, "source": "google_health"}
+            for d, (_, w) in sorted(by_date.items()) if d >= cutoff]
+    logger.info("[weight] returning %d rows", len(rows))
+    return rows
+
+
+def fetch_sleep(days=30):
+    """Return list of dicts with date, duration_hours, deep_min, light_min, rem_min, awake_min.
+
+    date = local wake-up day (as Fitbit shows it); duration = time asleep, not time in bed.
+    """
+    creds = get_credentials()
 
     now    = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=days)
     rows_by_date: dict[str, dict] = {}
 
-    for point in data_points:
+    for point in _list_sleep_points(creds, cutoff):
         sleep    = point.get("sleep", {})
         interval = sleep.get("interval", {})
         start_str = interval.get("startTime", "")
+        end_str   = interval.get("endTime", "")
 
-        if not start_str:
+        if not start_str or not end_str:
             continue
 
-        start_dt = datetime.fromisoformat(start_str.replace("Z", "+00:00"))
+        start_dt = _parse_utc(start_str)
         if start_dt < cutoff:
             continue
+        end_dt = _parse_utc(end_str)
 
+        summary = sleep.get("summary", {})
         summary_stages = {
-            s["type"]: int(s.get("minutes", 0))
-            for s in sleep.get("summary", {}).get("stagesSummary", [])
+            s["type"]: _minutes(s.get("minutes", 0))
+            for s in summary.get("stagesSummary", [])
         }
 
         if summary_stages:
-            raw_period = int(sleep.get("summary", {}).get("minutesInSleepPeriod", 0))
-            # Fitbit via Google Health returns this field in SECONDS despite the name
-            if raw_period > 24 * 60:  # > 1440 can't be valid minutes → must be seconds
-                total_min = raw_period // 60
-                logger.debug("[sleep] minutesInSleepPeriod=%d detected as seconds → %d min", raw_period, total_min)
-            else:
-                total_min = raw_period
-
-            def _stage_min(v: int) -> int:
-                return v // 60 if v > 1440 else v
-
-            deep_min  = _stage_min(summary_stages.get("DEEP", 0))
-            light_min = _stage_min(summary_stages.get("LIGHT", 0))
-            rem_min   = _stage_min(summary_stages.get("REM", 0))
-            awake_min = _stage_min(summary_stages.get("AWAKE", 0))
+            total_min = _minutes(summary.get("minutesAsleep") or summary.get("minutesInSleepPeriod", 0))
+            deep_min  = summary_stages.get("DEEP", 0)
+            light_min = summary_stages.get("LIGHT", 0)
+            rem_min   = summary_stages.get("REM", 0)
+            awake_min = summary_stages.get("AWAKE", 0)
         else:
-            end_str = interval.get("endTime", "")
-            if not end_str:
-                continue
-            end_dt    = datetime.fromisoformat(end_str.replace("Z", "+00:00"))
             total_min = int((end_dt - start_dt).total_seconds() / 60)
             stage_totals = {"AWAKE": 0.0, "LIGHT": 0.0, "DEEP": 0.0, "REM": 0.0}
             for stage in sleep.get("stages", []):
@@ -359,8 +451,8 @@ def fetch_sleep(days=30):
                            start_dt.date(), duration_h, _MAX_SLEEP_H, point)
             continue
 
-        date_str = start_dt.strftime("%Y-%m-%d")
-        # Keep the longest sleep session per day
+        date_str = _local_dt(end_str, interval.get("endUtcOffset")).strftime("%Y-%m-%d")
+        # Keep the longest sleep session per day (the main sleep, not naps)
         existing = rows_by_date.get(date_str)
         if existing is None or total_min > existing["_total_min"]:
             rows_by_date[date_str] = {

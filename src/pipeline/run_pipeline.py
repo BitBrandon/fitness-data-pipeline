@@ -1,35 +1,13 @@
-from datetime import datetime
-
 from src.etl.sync_hevy import main as sync_hevy_main
 from src.etl.sync_google_fit import sync_all_google_fit
-from src.etl.add_weight import add_weight
-from src.storage.sheets_client import get_or_create_prepared_worksheet
+from src.etl.add_weight import add_weight, weight_logged_today
+from src.storage.db import init_db
 from src.storage.user_auth import authenticate_user, get_or_prompt_csv_path
-
-
-SPREADSHEET_NAME = "fitness_data"
-
-
-def weight_already_logged(user_id):
-    sheet = get_or_create_prepared_worksheet(SPREADSHEET_NAME, "body_weight")
-    records = sheet.get_all_records()
-
-    if not records:
-        return False
-
-    today = datetime.now().strftime("%Y-%m-%d")
-
-    for entry in reversed(records):
-        if str(entry.get("user_id")) != str(user_id):
-            continue
-        return str(entry.get("date")) == today
-
-    return False
 
 
 def run_weight_step(user_id):
     try:
-        if weight_already_logged(user_id):
+        if weight_logged_today(user_id):
             print("  Peso ya registrado hoy.")
             return
         weight_input = input("  Ingresa tu peso de hoy (kg): ").strip()
@@ -65,6 +43,8 @@ def run():
     print("=" * 40)
     print("      FITNESS DATA PIPELINE")
     print("=" * 40)
+
+    init_db()
 
     user_id = authenticate_user()
 

@@ -1,4 +1,7 @@
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
+// Backend lives on the same host the page was opened from (localhost, LAN IP, ...),
+// so a changing DHCP IP doesn't break the app. NEXT_PUBLIC_API_URL still overrides.
+export const BASE = process.env.NEXT_PUBLIC_API_URL
+  ?? (typeof window !== "undefined" ? `http://${window.location.hostname}:8001` : "http://localhost:8001");
 
 function token() {
   return typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -44,11 +47,19 @@ export async function login(username: string, password: string): Promise<string>
   return data.access_token;
 }
 
-export type ActivityRow  = { date: string; steps: number; calories: number; active_minutes?: number };
-export type HeartRateRow = { date: string; hr_avg: number; hr_max: number; hr_min: number };
+export type ActivityRow  = {
+  date: string; steps: number; calories: number; active_minutes?: number;
+  active_calories?: number | null; distance_km?: number | null;
+  azm_total?: number | null; azm_fat_burn?: number | null; azm_cardio?: number | null; azm_peak?: number | null;
+};
+export type HeartRateRow = { date: string; hr_avg: number; hr_max: number; hr_min: number; resting_hr?: number | null };
+export type HealthRow    = {
+  date: string; hrv_ms: number | null; spo2_avg: number | null;
+  spo2_min: number | null; spo2_max: number | null; respiratory_rate: number | null;
+};
 export type SleepRow     = { date: string; duration_hours: number; deep_min: number; light_min: number; rem_min: number; awake_min: number };
 export type WorkoutRow   = { workout: string; date: string; exercise: string; reps: number; weight: number; volume: number };
-export type WeightRow    = { date: string; weight: number };
+export type WeightRow    = { date: string; weight: number; source?: "manual" | "google_health" };
 export type WeeklyRow    = { week: string; total_volume: number; total_sets: number };
 export type PrRow        = { exercise: string; pr_weight: number; date: string };
 export type ExSummaryRow = { exercise: string; total_sets: number; max_weight: number; total_volume: number };
@@ -57,6 +68,7 @@ export const api = {
   activity:        () => get<ActivityRow[]>("/activity"),
   heartRate:       () => get<HeartRateRow[]>("/heart-rate"),
   sleep:           () => get<SleepRow[]>("/sleep"),
+  healthMetrics:   () => get<HealthRow[]>("/health-metrics"),
   workouts:        () => get<WorkoutRow[]>("/workouts"),
   weeklyVolume:    () => get<WeeklyRow[]>("/workouts/weekly-volume"),
   prs:             () => get<PrRow[]>("/workouts/prs"),
@@ -72,7 +84,7 @@ export const api = {
   debugCounts: () => get<{
     username: string;
     tables: Record<string, { count: number; last?: Record<string, unknown>; error?: string }>;
-  }>("/debug/counts", 90_000),  // 90s — 5 sequential reads + possible quota retries
+  }>("/debug/counts", 30_000),
   debugToken:  () => get<{ file_exists: boolean; has_token?: boolean; has_refresh?: boolean; expiry?: string; scopes?: string[] }>("/debug/token-status"),
   debugLogs:   (n = 200) => get<{ logs: string[]; note?: string }>(`/debug/logs?n=${n}`),
   deletePr:    (exercise: string) => fetch(`${BASE}/debug/pr?exercise=${encodeURIComponent(exercise)}`, { method: "DELETE", headers: authHeaders() }).then(r => r.json() as Promise<{ deleted: number; message?: string; error?: string }>),

@@ -12,9 +12,12 @@ The intended product may eventually become a mobile app or Android APK.
 
 Implemented:
 
-- Ingest Hevy workout data from CSV.
+- Ingest Hevy workout data from CSV and the Hevy API (API sync off by default: `HEVY_SYNC_ENABLED`).
+- Ingest Fitbit Charge 6 data via the Google Health API: steps, calories, distance, active zone
+  minutes, heart rate (avg/min/max/resting), sleep, HRV, SpO2, respiratory rate, weight.
 - Process workouts with Python and pandas.
-- Store results in Google Sheets.
+- Store results in SQLite (`src/storage/db.py`, path from `MONSTERFIT_DB_PATH`, kept outside OneDrive).
+  The old Google Sheets spreadsheet is a read-only backup; `scripts/migrate_sheets_to_sqlite.py` copies it.
 - Track:
   - workouts
   - weekly volume
@@ -26,8 +29,6 @@ Implemented:
 
 Not yet implemented:
 
-- Hevy API integration.
-- Fitbit API integration.
 - Health Connect Android integration.
 - Real AI wellness agent module.
 - Mobile app.
@@ -57,7 +58,7 @@ Important principle:
 
 - `src/api` - external API clients such as Hevy, Fitbit and Health Connect bridges.
 - `src/etl` - data loading, cleaning, normalization and sync scripts.
-- `src/storage` - Google Sheets clients and future repository helpers.
+- `src/storage` - SQLite database, repository helpers, legacy Google Sheets client.
 - `src/analysis` - metric calculations and trend detection.
 - `src/ai` - prompts and AI wellness assistant logic.
 - `src/pipeline` - orchestration entrypoints.
@@ -69,8 +70,9 @@ Important principle:
 - `src/pipeline/run_pipeline.py` - current interactive pipeline.
 - `src/etl/sync_hevy.py` - current Hevy CSV ETL.
 - `src/etl/add_weight.py` - manual body weight input.
-- `src/storage/sheets_client.py` - Google Sheets connection and headers.
-- `src/storage/user_auth.py` - current user management through Sheets.
+- `src/storage/db.py` - SQLite schema, upsert/read helpers.
+- `src/storage/user_auth.py` - users with scrypt-hashed passwords.
+- `src/storage/sheets_client.py` - legacy Google Sheets access (migration/backup only).
 - `src/ai/wellness_agent.py` - future AI agent home.
 
 ## Rules
@@ -81,7 +83,7 @@ Important principle:
 - Keep functions modular.
 - Avoid overengineering.
 - Explain meaningful changes before applying them.
-- Use Google Sheets as the MVP database, but keep boundaries clean enough to migrate later.
+- Use SQLite as the database; go through `src/storage` so a later move (e.g. PostgreSQL) stays easy.
 
 ## Near-Term Priorities
 

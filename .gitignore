@@ -12,3 +12,6 @@ token*.json
 frontend/.next/
 frontend/node_modules/
 frontend/.env.local
+
+# Runtime logs
+logs/

@@ -1,23 +1,20 @@
 """Debug endpoints — diagnostics and data repair for the current user."""
 import os
-import time
 import logging
 from fastapi import APIRouter, Depends
 from src.api_server.deps import get_current_user
-from src.storage.repositories import SPREADSHEET_NAME
-from src.storage.sheets_client import (
-    get_or_create_prepared_worksheet, get_all_records_retried,
-    get_gspread_client, SHEET_HEADERS
-)
+from src.storage import db
+from src.storage.repositories import get_user_rows
 
 router = APIRouter(prefix="/debug", tags=["debug"])
 logger = logging.getLogger(__name__)
 
 TABLES = {
-    "daily_activity":   ["steps", "calories", "active_minutes"],
-    "heart_rate_daily": ["hr_avg", "hr_max", "hr_min"],
+    "daily_activity":   ["steps", "calories", "distance_km", "active_minutes"],
+    "heart_rate_daily": ["hr_avg", "hr_max", "hr_min", "resting_hr"],
     "sleep":            ["duration_hours", "deep_min", "rem_min"],
-    "body_weight":      ["weight"],
+    "daily_health":     ["hrv_ms", "spo2_avg", "respiratory_rate"],
+    "body_weight":      ["weight", "source"],
     "workouts":         ["exercise", "weight", "volume"],
 }
 
@@ -46,45 +43,14 @@ def _is_corrupt(table: str, row: dict) -> list[str]:
     return issues
 
 
-def _quick_read(sheet) -> list[dict]:
-    """Read sheet with max 2 retries and short delays — for debug only, fails fast on 429."""
-    import gspread
-    for attempt in range(3):
-        try:
-            return sheet.get_all_records()
-        except gspread.exceptions.APIError as e:
-            code = e.response.status_code if hasattr(e, "response") else 0
-            if code == 429 and attempt < 2:
-                time.sleep(4 * (attempt + 1))  # 4s, 8s — then give up
-                continue
-            raise
-    return []
-
-
 @router.get("/counts")
 def data_counts(username: str = Depends(get_current_user)):
-    """Row counts + last entry + corruption check. Fails fast on quota errors."""
-    import gspread
+    """Row counts + last entry + corruption check."""
     result = {}
 
-    try:
-        client = get_gspread_client()
-        spreadsheet = client.open(SPREADSHEET_NAME)
-    except Exception as e:
-        return {"username": username, "tables": {}, "error": f"No se pudo abrir el spreadsheet: {e}"}
-
-    for i, (table, sample_fields) in enumerate(TABLES.items()):
-        if i > 0:
-            time.sleep(0.5)
+    for table, sample_fields in TABLES.items():
         try:
-            try:
-                sheet = spreadsheet.worksheet(table)
-            except gspread.WorksheetNotFound:
-                result[table] = {"count": 0, "last": None, "corrupt_rows": 0, "corrupt_examples": []}
-                continue
-
-            records = _quick_read(sheet)
-            user_rows = [r for r in records if str(r.get("user_id")) == str(username)]
+            user_rows = get_user_rows(table, username)
 
             last = None
             corrupt_count = 0
@@ -120,9 +86,7 @@ def sample_rows(table: str, n: int = 5, username: str = Depends(get_current_user
     if table not in TABLES:
         return {"error": f"unknown table '{table}'. Valid: {list(TABLES.keys())}"}
     try:
-        sheet = get_or_create_prepared_worksheet(SPREADSHEET_NAME, table)
-        records = get_all_records_retried(sheet)
-        user_rows = [r for r in records if str(r.get("user_id")) == str(username)]
+        user_rows = get_user_rows(table, username)
         date_key = "week" if user_rows and "week" in user_rows[0] else "date"
         sorted_rows = sorted(user_rows, key=lambda r: str(r.get(date_key, "")), reverse=True)
         return {"table": table, "rows": sorted_rows[:n]}
@@ -136,20 +100,12 @@ def purge_corrupt_rows(table: str, username: str = Depends(get_current_user)):
     if table not in _BOUNDS:
         return {"error": f"no bounds defined for '{table}' — cannot auto-purge"}
     try:
-        sheet = get_or_create_prepared_worksheet(SPREADSHEET_NAME, table)
-        records = sheet.get_all_records()
-
         deleted = 0
-        # Iterate in reverse so row indices stay valid as we delete
-        for i in range(len(records) - 1, -1, -1):
-            row = records[i]
-            if str(row.get("user_id")) != str(username):
-                continue
+        for row in get_user_rows(table, username):
             issues = _is_corrupt(table, row)
             if issues:
-                sheet.delete_rows(i + 2)  # +1 for header, +1 for 1-based index
-                deleted += 1
-                logger.info("[purge] deleted row %d from %s: %s", i + 2, table, issues)
+                deleted += db.delete_rows(table, username, "date = ?", [row["date"]])
+                logger.info("[purge] deleted %s row date=%s: %s", table, row["date"], issues)
 
         return {"table": table, "deleted": deleted, "message": f"Eliminadas {deleted} filas con datos corruptos"}
     except Exception as e:
@@ -176,15 +132,8 @@ def get_log_entries(n: int = 200, username: str = Depends(get_current_user)):
 def delete_pr(exercise: str, username: str = Depends(get_current_user)):
     """Delete all PR rows for a given exercise for the current user."""
     try:
-        sheet = get_or_create_prepared_worksheet(SPREADSHEET_NAME, "prs")
-        records = sheet.get_all_records()
-        deleted = 0
-        for i in range(len(records) - 1, -1, -1):
-            row = records[i]
-            if str(row.get("user_id")) == str(username) and exercise.lower() in str(row.get("exercise", "")).lower():
-                sheet.delete_rows(i + 2)
-                deleted += 1
-                logger.info("[debug] deleted PR row %d for exercise '%s'", i + 2, row.get("exercise"))
+        deleted = db.delete_rows("prs", username, "LOWER(exercise) LIKE ?", [f"%{exercise.lower()}%"])
+        logger.info("[debug] deleted %d PR row(s) matching '%s'", deleted, exercise)
         return {"deleted": deleted, "message": f"Eliminados {deleted} PR(s) de '{exercise}'"}
     except Exception as e:
         logger.error("[debug] delete_pr error: %s", e)

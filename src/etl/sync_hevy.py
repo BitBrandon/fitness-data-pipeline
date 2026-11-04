@@ -7,8 +7,8 @@ from src.analysis.training_analysis import (
     build_weekly_volume,
     generate_summary,
 )
-from src.storage.repositories import append_new_dataframe
-from src.storage.sheets_client import get_prepared_worksheet
+from src.storage import db
+from src.storage.repositories import append_new_dataframe, upsert_dataframe
 
 try:
     from openai import OpenAI
@@ -69,46 +69,23 @@ def upload_to_sheets(df, user_id):
         legacy_key_columns=["user_id", "workout", "date", "exercise", "reps", "weight"],
     )
 
+# Derived tables are recomputed from all workouts, so update existing rows
 def upload_summary(df, user_id):
-    return append_new_dataframe(
-        "exercise_summary",
-        df,
-        user_id,
-        key_columns=["user_id", "exercise"],
-    )
+    return sum(upsert_dataframe("exercise_summary", df, user_id))
 
 def upload_prs(df, user_id):
-    return append_new_dataframe(
-        "prs",
-        df,
-        user_id,
-        key_columns=["user_id", "exercise"],
-    )
+    return sum(upsert_dataframe("prs", df, user_id))
 
 def upload_weekly(df, user_id):
-    return append_new_dataframe(
-        "weekly_volume",
-        df,
-        user_id,
-        key_columns=["user_id", "week"],
-    )
+    return sum(upsert_dataframe("weekly_volume", df, user_id))
 
 def upload_daily_summary(summary_text, user_id):
-    sheet = get_prepared_worksheet("fitness_data", "daily_summary")
-
     date = pd.Timestamp.now().strftime("%Y-%m-%d")
-
-    records = sheet.get_all_records()
-
-    for record in records:
-        if (
-            str(record.get("user_id")) == user_id
-            and str(record.get("date")) == date
-        ):
-            return 0
-
-    sheet.append_row([user_id, date, summary_text])
-    return 1
+    return db.write_rows("daily_summary", [{
+        "user_id": str(user_id),
+        "date": date,
+        "summary_text": summary_text,
+    }], mode="ignore")
 
 def generate_ai_summary(summary_text):
 

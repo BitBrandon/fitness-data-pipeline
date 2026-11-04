@@ -1,18 +1,20 @@
 from datetime import datetime
-from src.storage.sheets_client import get_prepared_worksheet
+
+from src.storage import db
 
 
 def add_weight(weight, user_id):
-
+    """Log today's weight manually (overwrites today's entry if there is one)."""
     date = datetime.now().strftime("%Y-%m-%d")
-
-    new_row = [user_id, date, weight]
-    sheet = get_prepared_worksheet("fitness_data", "body_weight")
-
-    sheet.append_row(new_row)
-
+    db.write_rows("body_weight", [{
+        "user_id": str(user_id),
+        "date": date,
+        "weight": float(weight),
+        "source": "manual",
+    }])
     print(f"Added weight: {weight} kg on {date} for {user_id}")
 
 
-if __name__ == "__main__":
-    add_weight(116, "default")
+def weight_logged_today(user_id):
+    today = datetime.now().strftime("%Y-%m-%d")
+    return any(r["date"] == today for r in db.read_rows("body_weight", user_id=user_id))

@@ -1,8 +1,7 @@
 """AI wellness agent — builds context from real user data and calls Gemini."""
 import os
 from datetime import date, timedelta
-from src.storage.repositories import SPREADSHEET_NAME
-from src.storage.sheets_client import get_or_create_prepared_worksheet, get_all_records_retried
+from src.storage.repositories import get_user_rows
 from src.api.gemini_client import chat
 
 SYSTEM_PROMPT = """
@@ -14,11 +13,9 @@ Cuando des consejos, sé concreto y práctico. Máximo 3-4 frases por respuesta.
 Si el usuario hace una pregunta fuera de sus datos de salud, redirige amablemente al tema de fitness.
 """.strip()
 
-def _get_user_rows(sheet_name: str, username: str) -> list[dict]:
+def _get_user_rows(table: str, username: str) -> list[dict]:
     try:
-        sheet = get_or_create_prepared_worksheet(SPREADSHEET_NAME, sheet_name)
-        rows  = get_all_records_retried(sheet)
-        return [r for r in rows if str(r.get("user_id", "")) == str(username)]
+        return get_user_rows(table, username)
     except Exception:
         return []
 
@@ -41,8 +38,8 @@ def build_context(username: str) -> str:
 
     # Activity
     if activity:
-        avg_steps = int(sum(r.get("steps", 0) for r in activity) / len(activity))
-        avg_cal   = int(sum(r.get("calories", 0) for r in activity) / len(activity))
+        avg_steps = int(sum(r.get("steps") or 0 for r in activity) / len(activity))
+        avg_cal   = int(sum(r.get("calories") or 0 for r in activity) / len(activity))
         last_act  = activity[-1]
         lines.append(f"\nACTIVIDAD:")
         lines.append(f"  Hoy: {last_act.get('steps', '?')} pasos, {int(last_act.get('calories', 0))} kcal")
@@ -50,7 +47,7 @@ def build_context(username: str) -> str:
 
     # Sleep
     if sleep:
-        avg_sleep = round(sum(r.get("duration_hours", 0) for r in sleep) / len(sleep), 1)
+        avg_sleep = round(sum(r.get("duration_hours") or 0 for r in sleep) / len(sleep), 1)
         last_sl   = sleep[-1]
         lines.append(f"\nSUEÑO:")
         lines.append(f"  Última noche: {last_sl.get('duration_hours', '?')}h "
@@ -59,11 +56,25 @@ def build_context(username: str) -> str:
 
     # Heart rate
     if hr:
-        avg_hr  = int(sum(r.get("hr_avg", 0) for r in hr) / len(hr))
+        avg_hr  = int(sum(r.get("hr_avg") or 0 for r in hr) / len(hr))
         last_hr = hr[-1]
         lines.append(f"\nPULSO:")
         lines.append(f"  Hoy: {last_hr.get('hr_avg', '?')} bpm promedio (máx {last_hr.get('hr_max', '?')} bpm)")
-        lines.append(f"  Media 7d: {avg_hr} bpm en reposo")
+        lines.append(f"  Media 7d: {avg_hr} bpm promedio diario")
+        resting = [r["resting_hr"] for r in hr if r.get("resting_hr")]
+        if resting:
+            lines.append(f"  Pulso en reposo: último {int(resting[-1])} bpm, media 7d {int(sum(resting) / len(resting))} bpm")
+
+    # Recovery metrics
+    health = _last_n(_get_user_rows("daily_health", username), 7)
+    if health:
+        hrv = [r["hrv_ms"] for r in health if r.get("hrv_ms")]
+        spo2 = [r["spo2_avg"] for r in health if r.get("spo2_avg")]
+        lines.append(f"\nRECUPERACIÓN:")
+        if hrv:
+            lines.append(f"  VFC (HRV): último {hrv[-1]:.0f} ms, media 7d {sum(hrv) / len(hrv):.0f} ms")
+        if spo2:
+            lines.append(f"  SpO2 nocturna: último {spo2[-1]:.1f}%")
 
     # Weight
     if weight:

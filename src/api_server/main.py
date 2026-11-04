@@ -17,6 +17,8 @@ from src.api_server.routes.ai import router as ai_router
 from src.api_server.routes.weight import router as weight_router
 from src.api_server.routes.workouts import router as workouts_router
 from src.api_server.routes.debug import router as debug_router
+from src.api_server.routes.health import router as health_router
+from src.storage.db import init_db
 
 _LOG_FORMAT   = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 # os.getcwd() is the project root when uvicorn is started from there
@@ -33,17 +35,18 @@ logging.getLogger().addHandler(_file_handler)
 
 logger = logging.getLogger(__name__)
 
-SYNC_INTERVAL_HOURS = 1
+SYNC_INTERVAL_MINUTES = int(os.getenv("SYNC_INTERVAL_MINUTES", "15"))
+SYNC_DAYS = 3  # re-fetch a few days: Fitbit keeps refining yesterday's data (sleep, resting HR)
 
 
-async def _hourly_sync_loop():
-    """Sync all users every SYNC_INTERVAL_HOURS hours."""
+async def _auto_sync_loop():
+    """Sync all users every SYNC_INTERVAL_MINUTES minutes."""
     await asyncio.sleep(10)  # small delay at startup so the server is fully ready
     while True:
         try:
             from src.storage.user_auth import get_users
             users = get_users()
-            logger.info("[auto-sync] Iniciando sync horario para %d usuario(s)...", len(users))
+            logger.info("[auto-sync] Iniciando sync para %d usuario(s)...", len(users))
             loop = asyncio.get_event_loop()
             from src.api_server.routes.sync import _status
             for user in users:
@@ -53,18 +56,19 @@ async def _hourly_sync_loop():
                 if _status.get(username, {}).get("state") == "running":
                     logger.info("[auto-sync] %s ya tiene un sync en curso, omitido.", username)
                     continue
-                await loop.run_in_executor(None, _run_sync, username, 2)
-            logger.info("[auto-sync] Sync horario completado.")
+                await loop.run_in_executor(None, _run_sync, username, SYNC_DAYS)
+            logger.info("[auto-sync] Sync completado.")
         except Exception as e:
-            logger.warning("[auto-sync] Error en sync horario: %s", e)
+            logger.warning("[auto-sync] Error en sync: %s", e)
 
-        await asyncio.sleep(SYNC_INTERVAL_HOURS * 3600)
+        await asyncio.sleep(SYNC_INTERVAL_MINUTES * 60)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(_hourly_sync_loop())
-    logger.info("Auto-sync programado cada %dh.", SYNC_INTERVAL_HOURS)
+    init_db()
+    task = asyncio.create_task(_auto_sync_loop())
+    logger.info("Auto-sync programado cada %d min.", SYNC_INTERVAL_MINUTES)
     yield
     task.cancel()
     try:
@@ -77,7 +81,8 @@ app = FastAPI(title="Fitness API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://192.168.1.15:3000", "https://*.vercel.app"],
+    # localhost + any home-LAN device (DHCP IP can change) + Vercel previews
+    allow_origin_regex=r"^(http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+):3000|https://[a-z0-9-]+\.vercel\.app)$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -93,6 +98,7 @@ app.include_router(sync_router)
 app.include_router(webhooks_router)
 app.include_router(ai_router)
 app.include_router(debug_router)
+app.include_router(health_router)
 
 
 @app.get("/health")

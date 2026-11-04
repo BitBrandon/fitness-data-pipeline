@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { api, ActivityRow, HeartRateRow, SleepRow, WeeklyRow } from "@/lib/api";
+import { api, ActivityRow, HeartRateRow, HealthRow, SleepRow, WeeklyRow } from "@/lib/api";
 import { StepsChart, HeartRateChart, SleepChart, VolumeChart, Sparkline } from "@/components/Charts";
 import AppShell from "@/components/AppShell";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -9,8 +9,14 @@ import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 
 const DEFAULT_STEP_GOAL    = 8000;
-const DEFAULT_CAL_GOAL     = 2000;
+const DEFAULT_CAL_GOAL     = 3000;  // total calories (BMR + active), as the Fitbit app shows
 const DEFAULT_SLEEP_GOAL_H = 8;
+const REFRESH_MS           = 5 * 60_000;  // backend syncs the watch every 15 min
+
+/** YYYY-MM-DD in the device's local timezone (toISOString would give the UTC date). */
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -144,6 +150,7 @@ export default function Dashboard() {
   const [activity, setActivity]     = useState<ActivityRow[]>([]);
   const [heartRate, setHeartRate]   = useState<HeartRateRow[]>([]);
   const [sleep, setSleep]           = useState<SleepRow[]>([]);
+  const [health, setHealth]         = useState<HealthRow[]>([]);
   const [weekly, setWeekly]         = useState<WeeklyRow[]>([]);
   const [loading, setLoading]       = useState(true);
   const [error, setError]           = useState("");
@@ -155,25 +162,31 @@ export default function Dashboard() {
   const SLEEP_GOAL_H = settings.sleepGoalH ?? DEFAULT_SLEEP_GOAL_H;
   const username     = typeof window !== "undefined" ? (localStorage.getItem("username") ?? "") : "";
 
-  const loadData = useCallback(async () => {
-    setLoading(true); setError("");
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) { setLoading(true); setError(""); }
     try {
-      const [act, hr, sl, wk] = await Promise.all([
-        api.activity(), api.heartRate(), api.sleep(), api.weeklyVolume(),
+      const [act, hr, sl, hl, wk] = await Promise.all([
+        api.activity(), api.heartRate(), api.sleep(), api.healthMetrics(), api.weeklyVolume(),
       ]);
       setActivity(act.sort((a, b) => a.date.localeCompare(b.date)));
       setHeartRate(hr.sort((a, b) => a.date.localeCompare(b.date)));
       setSleep(sl.sort((a, b) => a.date.localeCompare(b.date)));
+      setHealth(hl.sort((a, b) => a.date.localeCompare(b.date)));
       setWeekly(wk.sort((a, b) => a.week.localeCompare(b.week)));
     } catch (e) {
+      if (silent) return;  // background refresh: keep showing the last data
       const msg = (e as Error).message ?? "";
       if (msg.includes("Timeout") || msg.includes("fetch") || msg.includes("network")) {
         setError("No se puede conectar al servidor.");
       } else { router.replace("/login"); }
-    } finally { setLoading(false); }
+    } finally { if (!silent) setLoading(false); }
   }, [router]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+    const id = setInterval(() => loadData(true), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [loadData]);
 
   if (loading) return <LoadingScreen />;
 
@@ -182,7 +195,7 @@ export default function Dashboard() {
       <div className="max-w-sm text-center space-y-4">
         <div className="text-5xl">📡</div>
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>{error}</p>
-        <button onClick={loadData} className="px-6 py-2.5 rounded-xl text-sm font-medium text-white"
+        <button onClick={() => loadData()} className="px-6 py-2.5 rounded-xl text-sm font-medium text-white"
           style={{ background: `linear-gradient(135deg,${accents.main},${accents.main}CC)`, boxShadow: "0 0 16px var(--c-glow)" }}>
           Reintentar
         </button>
@@ -191,10 +204,14 @@ export default function Dashboard() {
   );
 
   /* ── derive today's data ── */
-  const todayStr    = new Date().toISOString().slice(0, 10);
+  const todayStr    = localDateStr();
   const today       = activity.find(r => r.date === todayStr) ?? activity[activity.length - 1];
   const latestHR    = heartRate.find(r => r.date === todayStr) ?? heartRate[heartRate.length - 1];
   const lastSleep   = sleep[sleep.length - 1];
+  const lastResting = [...heartRate].reverse().find(r => r.resting_hr)?.resting_hr ?? null;
+  const lastHealth  = [...health].reverse().find(r => r.hrv_ms || r.spo2_avg) ?? null;
+  const hrvWeek     = health.slice(-7).map(r => r.hrv_ms).filter((v): v is number => v != null);
+  const hrvAvg7     = hrvWeek.length ? hrvWeek.reduce((s, v) => s + v, 0) / hrvWeek.length : null;
   const isStale     = today?.date !== todayStr;
   const streak      = calcStreak(activity, STEP_GOAL);
   const sScore      = lastSleep ? sleepScore(lastSleep, SLEEP_GOAL_H) : null;
@@ -277,7 +294,10 @@ export default function Dashboard() {
           </div>
 
           {/* Sub-stats */}
-          <div className="flex gap-4 text-xs" style={{ color: "var(--text-muted)" }}>
+          <div className="flex gap-x-4 gap-y-1 flex-wrap text-xs" style={{ color: "var(--text-muted)" }}>
+            {today?.distance_km != null && today.distance_km > 0 && (
+              <span>📍 <strong style={{ color: "var(--text-primary)" }}>{today.distance_km.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> km</span>
+            )}
             {today?.active_minutes != null && today.active_minutes > 0 && (
               <span>⚡ <strong style={{ color: "var(--text-primary)" }}>{today.active_minutes}</strong> min activos</span>
             )}
@@ -294,11 +314,41 @@ export default function Dashboard() {
         <div className="grid grid-cols-3 gap-3">
           <StatTile icon="🔥" label="Calorías" value={today?.calories ? Math.round(today.calories).toLocaleString() : "—"}
             unit="kcal" color={accents.hl2} spark={calSpark} delay={100} />
-          <StatTile icon="❤️" label="Pulso" value={latestHR?.hr_avg ? Math.round(latestHR.hr_avg) : "—"}
+          <StatTile icon="❤️" label="Pulso medio" value={latestHR?.hr_avg ? Math.round(latestHR.hr_avg) : "—"}
             unit="bpm" color={accents.light} spark={hrSpark} delay={160} />
           <StatTile icon="🌙" label="Sueño" value={lastSleep?.duration_hours ?? "—"}
             unit="h" color={accents.hl} spark={sleep.slice(-7).map(r => r.duration_hours)} delay={220} />
         </div>
+
+        {/* ── RECOVERY ── */}
+        {(lastResting || lastHealth) && (
+          <div className="rounded-2xl px-5 py-4 animate-fade-up" style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border-col)",
+            animationDelay: "250ms",
+          }}>
+            <p className="text-[9px] uppercase tracking-widest mb-3" style={{ color: "var(--text-muted)" }}>
+              Recuperación{lastHealth ? ` · ${lastHealth.date}` : ""}
+            </p>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[
+                { label: "Reposo", value: lastResting ? Math.round(lastResting) : null, unit: "bpm", color: accents.light },
+                { label: "VFC", value: lastHealth?.hrv_ms != null ? Math.round(lastHealth.hrv_ms) : null, unit: "ms", color: accents.main,
+                  hint: hrvAvg7 != null ? `media 7d ${Math.round(hrvAvg7)}` : undefined },
+                { label: "SpO2", value: lastHealth?.spo2_avg != null ? lastHealth.spo2_avg.toFixed(1) : null, unit: "%", color: accents.hl },
+                { label: "Respir.", value: lastHealth?.respiratory_rate != null ? lastHealth.respiratory_rate.toFixed(1) : null, unit: "/min", color: accents.hl2 },
+              ].map(m => (
+                <div key={m.label}>
+                  <p className="text-lg font-black leading-none" style={{ color: m.value != null ? m.color : "var(--text-muted)" }}>
+                    {m.value ?? "—"}<span className="text-[10px] font-medium ml-0.5" style={{ color: "var(--text-muted)" }}>{m.unit}</span>
+                  </p>
+                  <p className="text-[9px] uppercase tracking-widest mt-1" style={{ color: "var(--text-muted)" }}>{m.label}</p>
+                  {m.hint && <p className="text-[9px] mt-0.5" style={{ color: "var(--text-muted)" }}>{m.hint}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── SLEEP DETAIL ── */}
         {lastSleep && (

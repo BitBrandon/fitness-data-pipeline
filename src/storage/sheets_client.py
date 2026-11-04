@@ -35,8 +35,12 @@ def retried(fn):
 
 
 def get_all_records_retried(sheet) -> list[dict]:
-    """get_all_records() with automatic retry on transient errors."""
-    return _with_retry(lambda: sheet.get_all_records())
+    """get_all_records() with automatic retry on transient errors.
+
+    Reads UNFORMATTED values: the spreadsheet locale is es_ES, so formatted decimals
+    come back as "3769,7" and gspread parses the comma as a thousands separator → 37697.
+    """
+    return _with_retry(lambda: sheet.get_all_records(value_render_option="UNFORMATTED_VALUE"))
 
 
 SHEET_HEADERS = {
@@ -48,7 +52,7 @@ SHEET_HEADERS = {
     "exercise_summary": ["user_id", "exercise", "total_sets", "max_weight", "total_volume"],
     "users": ["username", "password", "csv_path", "hevy_api_key"],
     # Google Fit
-    "daily_activity": ["user_id", "date", "steps", "calories", "active_minutes"],
+    "daily_activity": ["user_id", "date", "steps", "calories", "active_minutes", "active_calories"],
     "heart_rate_daily": ["user_id", "date", "hr_avg", "hr_max", "hr_min"],
     "sleep": ["user_id", "date", "duration_hours", "deep_min", "light_min", "rem_min", "awake_min"],
 }

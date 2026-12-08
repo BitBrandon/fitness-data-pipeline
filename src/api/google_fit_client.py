@@ -5,12 +5,11 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import requests
-from dotenv import load_dotenv
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
-load_dotenv()
+from src.config import GOOGLE_TOKEN_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
 ]
 
-TOKEN_FILE = "token_google_fit.json"
+TOKEN_FILE = GOOGLE_TOKEN_FILE
 HEALTH_API = "https://health.googleapis.com/v4"
 
 # Sanity bounds — values outside these are data errors
@@ -43,21 +42,30 @@ def _client_config():
     }
 
 
-def get_credentials():
+def get_credentials(interactive: bool = False):
+    """Load (and refresh) the saved Google token.
+
+    Only the explicit login command opens a browser (interactive=True). Background syncs
+    never do: on a headless server a browser login would hang forever, so they fail fast.
+    """
     creds = None
 
-    if os.path.exists(TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+    if TOKEN_FILE.exists():
+        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
-        else:
+        elif interactive:
             flow = InstalledAppFlow.from_client_config(_client_config(), SCOPES)
             creds = flow.run_local_server(port=8080)
+        else:
+            raise FileNotFoundError(
+                f"No valid Google token at {TOKEN_FILE}. Log in once with: python -m src.api.google_fit_client"
+            )
 
-        with open(TOKEN_FILE, "w") as f:
-            f.write(creds.to_json())
+        TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+        TOKEN_FILE.write_text(creds.to_json())
 
     return creds
 
@@ -472,3 +480,9 @@ def fetch_sleep(days=30):
 
     logger.info("[sleep] returning %d valid sessions", len(rows))
     return rows
+
+
+if __name__ == "__main__":
+    # First login (opens the browser). On the headless server, run it on a PC and copy the token file.
+    get_credentials(interactive=True)
+    print(f"Token saved to {TOKEN_FILE}")

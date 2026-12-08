@@ -1,0 +1,12 @@
+venv/
+**/__pycache__/
+.git/
+.env
+credentials.json
+token*.json
+logs/
+data/
+data-server/
+frontend/
+tests/
+scripts/

@@ -1,0 +1,43 @@
+# Monster Fit (fitness-data-pipeline)
+
+Personal health & training dashboard for a couple of users (the owner and their partner). Python FastAPI backend + SQLite, Next.js frontend. Data from a Fitbit Charge 6 through the **Google Health API v4** and from **Hevy** (API + webhook). Part of the owner's home server plan: see the `homelab` repo (`servicios/monster-fit/`).
+
+The owner writes in Spanish; UI text and user-facing messages are in Spanish, code and comments in English.
+
+## Run
+
+- Windows dev: `start.ps1` (backend :8001 with reload, frontend :3000, ngrok for the Hevy webhook). `restart-backend.ps1` restarts only the backend.
+- Home server: `docker compose up -d --build` (see `compose.yaml`; data in `./data-server`).
+- Tests: `venv\Scripts\python -m unittest discover -s tests` · syntax check: `python -m compileall -q src tests scripts`.
+- First Google login (opens a browser): `python -m src.api.google_fit_client`. On the headless server, log in on a PC and copy the token file into `data-server/`.
+
+## Layout
+
+- `src/config.py` — every path/setting comes from env vars (.env). Relative paths resolve from the project root, never from the cwd.
+- `src/api_server/` — FastAPI app (`main.py`), JWT auth, one router per data type, `/webhooks/hevy`, `/debug/*` (diagnostics for the logged-in user).
+- `src/api/` — external clients: `google_fit_client.py` (Google Health v4, despite the legacy name), `hevy_client.py`, `llm_client.py` (Groq via the OpenAI SDK).
+- `src/etl/` — fetch → normalize → store. `sync_google_fit.py` (watch), `hevy_api_sync.py` (Hevy API), `sync_hevy.py` (legacy CSV pipeline + shared upload helpers).
+- `src/storage/db.py` — SQLite schema in the `TABLES` dict (columns + primary key); new columns are added automatically by `init_db()`. `repositories.py` keeps Sheets-era function names. `sheets_client.py` is legacy (only for `scripts/migrate_sheets_to_sqlite.py`).
+- `src/ai/wellness_agent.py` — builds a text summary of the user's last 7 days and asks the LLM.
+- `frontend/` — Next.js 16 (read `frontend/AGENTS.md`: this Next version has breaking changes). `lib/api.ts` calls the API on port 8001 of the same host the page was opened from.
+
+## Rules
+
+- Every user-specific row carries `user_id` (= lowercase username).
+- Python computes the numbers; the AI only explains them and must not invent figures.
+- Go through `src/storage` for all DB access.
+- Secrets only in `.env` (template: `.env.example`). The GitHub repo is **public**: never commit `.env`, tokens, `credentials.json`, the database or personal exports (`data/*.csv` is ignored).
+- The SQLite file must live outside OneDrive (syncing a live DB corrupts it).
+- Fail closed: the API refuses to start without `JWT_SECRET_KEY`; the Hevy webhook rejects everything if `HEVY_WEBHOOK_SECRET` is unset.
+- Background code must never open a browser (`get_credentials()` is non-interactive unless asked).
+
+## Gotchas
+
+- Google Health API: Fitbit keeps refining recent days (sleep, resting HR), so each sync re-fetches the last 3 days and upserts.
+- Hevy API needs Hevy Pro; `HEVY_SYNC_ENABLED=false` by default. The webhook works independently.
+- Hevy dates are stored as `"%d %b %Y, %H:%M"` (CSV format) — `training_analysis.py` parses that format.
+- The legacy Fitbit Web API and Google Fit REST API are dead/deprecated: don't use them.
+
+## Roadmap
+
+See `docs/PROJECT_CONTEXT.md`.

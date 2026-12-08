@@ -15,3 +15,9 @@ frontend/.env.local
 
 # Runtime logs
 logs/
+
+# Docker volume on the server
+data-server/
+
+# Personal data never goes to git
+data/*.csv

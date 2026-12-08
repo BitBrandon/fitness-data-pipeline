@@ -1,8 +1,8 @@
-"""AI wellness agent — builds context from real user data and calls Gemini."""
+"""AI wellness agent — builds context from real user data and calls the LLM (Groq)."""
 import os
 from datetime import date, timedelta
 from src.storage.repositories import get_user_rows
-from src.api.gemini_client import chat
+from src.api.llm_client import chat
 
 SYSTEM_PROMPT = """
 Eres el asistente personal de salud y fitness de Monster Fit.

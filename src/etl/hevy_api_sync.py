@@ -1,5 +1,5 @@
 """
-ETL: Hevy API → pandas DataFrames → Google Sheets.
+ETL: Hevy API → pandas DataFrames → SQLite.
 Replaces the CSV-based sync_hevy pipeline with live API data.
 """
 import os
@@ -115,7 +115,7 @@ def _upload_analytics(df: pd.DataFrame, user_id: str) -> dict:
 
 def sync_all_hevy(user_id: str, api_key: str | None = None) -> dict:
     """
-    Pull all workouts from the Hevy API and upsert into Google Sheets.
+    Pull all workouts from the Hevy API and store them in SQLite.
     Deduplication is handled by append_new_dataframe (keyed on user_id+workout+date+exercise+set_index).
     Returns a dict with new-row counts per sheet.
     """

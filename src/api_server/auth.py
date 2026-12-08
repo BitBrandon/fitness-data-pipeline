@@ -1,17 +1,21 @@
 import os
 from datetime import datetime, timedelta, timezone
 
-from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
 from pydantic import BaseModel
 
+import src.config  # noqa: F401  (loads .env)
 from src.storage.user_auth import validate_user_password
 
-load_dotenv()
-
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "change-me-in-production")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "")
+if len(SECRET_KEY) < 16 or SECRET_KEY == "change-me-in-production":
+    # Refuse to start with a missing or guessable key: anyone could forge login tokens.
+    raise RuntimeError(
+        "JWT_SECRET_KEY is missing or too short. Generate one with: "
+        "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+    )
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_DAYS = 7
 
@@ -51,5 +55,6 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
             detail="Usuario o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token = create_access_token(form_data.username)
+    # Same normalization as the users table, so "Brandon" and "brandon" are one account
+    token = create_access_token(form_data.username.strip().lower())
     return {"access_token": token, "token_type": "bearer"}

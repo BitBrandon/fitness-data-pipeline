@@ -34,7 +34,7 @@ def run_google_fit_step(user_id, days=30):
         sync_all_google_fit(user_id=user_id, days=days)
     except FileNotFoundError:
         print("  Token de Google no encontrado. Ejecuta primero:")
-        print("  python -c \"from src.api.google_fit_client import get_credentials; get_credentials()\"")
+        print("  python -m src.api.google_fit_client")
     except Exception as e:
         print(f"  Error en sync Google Health: {e}")
 

@@ -1,4 +1,5 @@
-# Monster Fit — arranca backend (FastAPI), frontend (Next.js) y tunel ngrok
+# Monster Fit — arranca backend (FastAPI), frontend (Next.js) y tunel ngrok (para el webhook de Hevy)
+# En el servidor de casa se usara Docker (compose.yaml) en lugar de este script.
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -15,7 +16,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
   Set-Location '$root\frontend'
   Write-Host 'Iniciando frontend Monster Fit...' -ForegroundColor Yellow
-  npm run dev -- -H 0.0.0.0
+  npm run dev
 "@
 
 # ngrok — expone el backend para que Hevy pueda llamar al webhook
@@ -31,7 +32,7 @@ Write-Host "  Backend  -> http://localhost:8001" -ForegroundColor DarkMagenta
 Write-Host "  Frontend -> http://localhost:3000" -ForegroundColor Yellow
 Write-Host "  ngrok    -> mira la ventana de ngrok para la URL publica" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "Configuracion del webhook en Hevy:" -ForegroundColor White
+Write-Host "Webhook en Hevy (Ajustes > Desarrollador):" -ForegroundColor White
 Write-Host "  URL:  https://<ngrok-url>/webhooks/hevy" -ForegroundColor Gray
-Write-Host "  Auth: Bearer monsterfit2026" -ForegroundColor Gray
+Write-Host "  Auth: Bearer <HEVY_WEBHOOK_SECRET de tu .env>" -ForegroundColor Gray
 Write-Host ""

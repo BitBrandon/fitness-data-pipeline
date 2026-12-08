@@ -1,0 +1,21 @@
+# Monster Fit on the home server:  docker compose up -d --build
+# Reach it over Tailscale at http://<server>:3000 (the web page calls the API on port 8001 of the same host).
+services:
+  backend:
+    build: .
+    env_file: .env            # secrets stay out of git (see .env.example)
+    environment:
+      TZ: Europe/Madrid
+    volumes:
+      - ./data-server:/data   # monsterfit.db, token_google_fit.json, logs
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

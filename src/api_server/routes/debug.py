@@ -113,13 +113,15 @@ def purge_corrupt_rows(table: str, username: str = Depends(get_current_user)):
         return {"error": str(e)}
 
 
-_LOG_FILE = os.path.join(os.getcwd(), "logs", "app.log")
+from src.config import GOOGLE_TOKEN_FILE, LOG_DIR
+
+_LOG_FILE = LOG_DIR / "app.log"
 
 
 @router.get("/logs")
 def get_log_entries(n: int = 200, username: str = Depends(get_current_user)):
     """Return the last N lines from the rotating log file."""
-    path = os.path.abspath(_LOG_FILE)
+    path = str(_LOG_FILE)
     if not os.path.exists(path):
         return {"logs": [], "note": f"Log file not found at {path}"}
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -143,7 +145,7 @@ def delete_pr(exercise: str, username: str = Depends(get_current_user)):
 @router.get("/token-status")
 def token_status(username: str = Depends(get_current_user)):
     """Check whether the Google Fit token file exists and if it looks valid."""
-    token_file = "token_google_fit.json"
+    token_file = str(GOOGLE_TOKEN_FILE)
     exists = os.path.exists(token_file)
     info: dict = {"file_exists": exists}
     if exists:

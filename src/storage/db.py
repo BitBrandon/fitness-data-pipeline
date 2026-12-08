@@ -4,16 +4,10 @@ The file lives OUTSIDE OneDrive (syncing a live SQLite file can corrupt it).
 Path comes from MONSTERFIT_DB_PATH in .env.
 """
 
-import os
 import sqlite3
 from contextlib import contextmanager
-from pathlib import Path
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
-DB_PATH = Path(os.getenv("MONSTERFIT_DB_PATH", str(Path.home() / "MonsterFit" / "monsterfit.db")))
+from src.config import DB_PATH
 
 # Table → (columns in order, primary/unique key columns).
 # Every user-specific table carries user_id.

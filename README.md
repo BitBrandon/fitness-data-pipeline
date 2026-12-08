@@ -1,101 +1,52 @@
-# Fitness Data Pipeline
+# Monster Fit
 
-Personal wellness data platform for collecting training, activity, body metrics and recovery data in one place, then generating useful AI-assisted insights.
+Personal health and training dashboard. It pulls data from a **Fitbit Charge 6** (through the Google Health API) and from the **Hevy** workout app, stores it in SQLite and shows it in a web app with charts and an AI coach that explains the trends.
 
-The project is starting as a Python data pipeline backed by Google Sheets, and is intended to evolve into a small personal app, potentially an Android APK, for daily health and fitness feedback.
+Built for personal use by one or two people, self-hosted on a home server.
 
-## Current MVP
+## What it does
 
-The current implementation can:
+- **Watch data** (Google Health API v4): steps, calories, distance, active zone minutes, heart rate (average, min, max, resting), sleep and sleep stages, HRV, SpO2, respiratory rate, weight. Synced automatically every 15 minutes.
+- **Workouts** (Hevy): sets, reps, weights, volume, weekly volume, personal records. From the Hevy API, a webhook when a workout finishes, or a CSV export.
+- **Manual weight** logging.
+- **AI coach**: a weekly summary and a chat that answers questions about your own data. The numbers are computed in Python; the AI only explains them.
+- Multi-user: every row is tied to a `user_id`.
 
-- Read workout data from a Hevy CSV export.
-- Transform workout sets with pandas.
-- Store workouts, weekly volume, exercise summaries, PRs and body weight in Google Sheets.
-- Generate a basic training summary.
-- Optionally generate an AI summary when OpenAI credentials are available.
+## Stack
 
-## Product Vision
+| Part | Tech |
+|---|---|
+| Backend | Python 3.13, FastAPI, pandas, SQLite |
+| Frontend | Next.js 16, React 19, Tailwind CSS 4, Recharts |
+| AI | Groq (Llama 3.3 70B) through the OpenAI-compatible API |
+| Deploy | Docker Compose on a home Ubuntu server, reached over Tailscale |
 
-The long-term goal is a personal wellness assistant that centralizes data from:
+## Quick start
 
-- Hevy workouts.
-- Fitbit Charge 6 / Google Health / Health Connect.
-- Body weight.
-- Sleep and recovery metrics.
-- Nutrition data in a later phase.
-
-The assistant should explain trends in plain language, for example:
-
-- Weekly training progression.
-- Weight changes.
-- Sleep and recovery impact.
-- Activity consistency.
-- Suggested areas to improve.
-
-The system should support multiple users from the beginning, such as Brandon and his partner, by keeping every stored record linked to a `user_id`.
-
-## Architecture
-
-```text
-Data Sources
-  Hevy CSV / Hevy API
-  Fitbit API / Health Connect
-  Manual weight input
-  Future nutrition sources
-
-Python ETL
-  Load
-  Clean
-  Transform
-  Validate
-
-Storage
-  Google Sheets as MVP database
-
-Analysis
-  Weekly metrics
-  Trends
-  Recovery signals
-
-AI Assistant
-  Daily summaries
-  Weekly feedback
-  Personalized recommendations
-
-Future App
-  Mobile interface / Android APK
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cd frontend; npm install; cd ..
+copy .env.example .env        # fill it in
+python -m src.api.google_fit_client   # first Google login
+.\start.ps1
 ```
 
-## Repository Layout
+Full guide (local and Docker): [docs/SETUP.md](docs/SETUP.md). Project context and roadmap: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md).
+
+## Layout
 
 ```text
 src/
-  api/          External API clients.
-  etl/          Data ingestion and transformation scripts.
-  storage/      Google Sheets access and persistence helpers.
-  analysis/     Metrics and trend analysis.
-  ai/           AI prompts and wellness agent logic.
-  pipeline/     Pipeline orchestration entrypoints.
-
-data/           Local sample data.
-docs/           Project context, roadmap and design notes.
+  config.py      settings and paths (from .env)
+  api_server/    FastAPI app, auth, routes, Hevy webhook
+  api/           Google Health, Hevy and LLM clients
+  etl/           sync jobs: fetch → normalize → store
+  storage/       SQLite schema and helpers
+  analysis/      training metrics
+  ai/            wellness coach
+frontend/        Next.js web app
+scripts/         one-off tools (Sheets → SQLite migration, integration checks)
+tests/           unit tests
 ```
-
-## Main Entry Point
-
-Run the current interactive pipeline with:
-
-```bash
-python -m src.pipeline.run_pipeline
-```
-
-## Documentation
-
-Start with:
-
-- [Project Context](docs/PROJECT_CONTEXT.md)
-- [Setup And Validation](docs/SETUP.md)
-
-## Notes
-
-This project is a personal tool and portfolio project. The current Google Sheets backend is intentionally simple for the MVP, but the code should stay modular enough to migrate later to a real database if needed.

@@ -1,4 +1,8 @@
-"""AI chat client — uses Groq (free tier, fast, Llama 3.3 70B)."""
+"""AI chat client — uses Groq (free tier, fast).
+
+The model comes from GROQ_MODEL in .env: Groq retires models (llama-3.3-70b-versatile
+disappeared in 2026), so it must be changeable without touching code.
+"""
 import os
 from openai import OpenAI
 
@@ -13,15 +17,19 @@ def _get_client() -> OpenAI:
         _client = OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1")
     return _client
 
-def chat(system: str, user: str, model: str = "llama-3.3-70b-versatile") -> str:
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+
+
+def chat(system: str, user: str, model: str | None = None) -> str:
     client = _get_client()
     response = client.chat.completions.create(
-        model=model,
+        model=model or os.getenv("GROQ_MODEL", DEFAULT_MODEL),
         messages=[
             {"role": "system", "content": system},
             {"role": "user",   "content": user},
         ],
-        max_tokens=400,
-        temperature=0.7,
+        # gpt-oss reasons before answering: leave room for it, keep the reasoning short
+        max_tokens=2000,
+        reasoning_effort="low",
     )
-    return response.choices[0].message.content.strip()
+    return (response.choices[0].message.content or "").strip()

@@ -40,9 +40,13 @@ export default function ExercisePicker({ catalog, onPick, onClose, onCreated }: 
           </div>
           {!creating && (
             <>
-              <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar…"
-                className="w-full rounded-xl px-3 py-2.5 text-base outline-none"
-                style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" }} />
+              <div className="flex gap-2">
+                <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar…"
+                  className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-base outline-none"
+                  style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" }} />
+                <button onClick={() => setCreating(true)} className="px-3 rounded-xl text-sm font-bold whitespace-nowrap"
+                  style={{ background: accents.main, color: "#fff" }}>+ Nuevo</button>
+              </div>
               <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
                 {[null, ...catalog.muscles].map(m => (
                   <button key={m ?? "all"} onClick={() => setMuscle(m)}
@@ -77,7 +81,13 @@ export default function ExercisePicker({ catalog, onPick, onClose, onCreated }: 
               </button>
             ))}
             {list.length === 0 && (
-              <p className="text-sm text-center py-6" style={{ color: "var(--text-muted)" }}>No hay ninguno con ese nombre.</p>
+              <div className="px-4 py-6 text-center space-y-3">
+                <p className="text-sm" style={{ color: "var(--text-muted)" }}>No está en el catálogo.</p>
+                <button onClick={() => setCreating(true)} className="px-5 py-3 rounded-xl text-sm font-black"
+                  style={{ background: accents.main, color: "#fff" }}>
+                  Crear{query.trim() ? ` «${query.trim()}»` : " ejercicio"}
+                </button>
+              </div>
             )}
             <button onClick={() => setCreating(true)} className="w-full py-4 text-sm font-bold"
               style={{ color: accents.hl }}>

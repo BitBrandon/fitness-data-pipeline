@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, LogOut, RefreshCw, Settings } from "lucide-react";
+import { LogOut, RefreshCw, Settings } from "lucide-react";
+import BackToApp from "./launcher/BackToApp";
 import MonsterLogo from "./MonsterLogo";
 import { SectionIcon } from "./icons";
 import ThemePicker from "./ThemePicker";
@@ -56,8 +57,8 @@ export default function Nav({ username, onSync, onLogout }: {
               Fit
             </span>
           </div>
-          <LayoutGrid size={15} className="ml-auto opacity-40 group-hover:opacity-100 transition-opacity" style={{ color: "var(--text-muted)" }} />
         </Link>
+        <BackToApp />
 
         {/* Nav links */}
         <nav className="flex-1 px-3 py-4 space-y-1">
@@ -106,6 +107,8 @@ export default function Nav({ username, onSync, onLogout }: {
         className="md:hidden fixed top-0 left-0 right-0 z-20 h-12 flex items-center justify-between px-4"
         style={{ background: "var(--bg-nav)", borderBottom: "1px solid var(--border-col)" }}
       >
+        <div className="flex items-center gap-2">
+        <BackToApp variant="icon" />
         <Link href="/" className="flex items-center gap-2" title="Volver a Monster App">
           <MonsterLogo size={24} />
           <span className="text-sm font-black uppercase tracking-widest"
@@ -113,6 +116,7 @@ export default function Nav({ username, onSync, onLogout }: {
             Monster <span style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl), 0 0 12px var(--c-glow)" }}>Fit</span>
           </span>
         </Link>
+        </div>
         <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
           <ThemePicker compact />
           <button onClick={openSettings} title="Ajustes"><Settings size={18} /></button>

@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowLeftRight, Landmark, LayoutDashboard, LayoutGrid, LogOut, PiggyBank, Repeat, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Landmark, LayoutDashboard, LogOut, PiggyBank, Repeat, type LucideIcon } from "lucide-react";
+import BackToApp from "@/components/launcher/BackToApp";
 import MonsterLogo from "@/components/MonsterLogo";
 import ThemePicker from "@/components/ThemePicker";
 
@@ -50,8 +51,8 @@ export default function FinanceShell({ children }: { children: React.ReactNode }
         style={{ background: "var(--bg-nav)", borderRight: "1px solid var(--border-col)" }}>
         <div className="flex items-center justify-between px-4 py-5" style={{ borderBottom: "1px solid var(--border-col)" }}>
           <Brand />
-          <Link href="/" title="Monster App" style={{ color: "var(--text-muted)" }}><LayoutGrid size={15} /></Link>
         </div>
+        <BackToApp />
         <nav className="flex-1 px-3 py-4 space-y-1">
           {SECTIONS.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all"
@@ -75,7 +76,7 @@ export default function FinanceShell({ children }: { children: React.ReactNode }
       {/* phone: top bar + bottom tabs */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-20 h-12 flex items-center justify-between px-4"
         style={{ background: "var(--bg-nav)", borderBottom: "1px solid var(--border-col)" }}>
-        <Brand size={24} />
+        <div className="flex items-center gap-2"><BackToApp variant="icon" /><Brand size={24} /></div>
         <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
           <ThemePicker compact />
           <button onClick={logout} title="Salir" style={{ color: "#FF3B30" }}><LogOut size={17} /></button>

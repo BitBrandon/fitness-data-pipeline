@@ -36,6 +36,52 @@ function Backdrop() {
   );
 }
 
+/** Big module card: same size and layout for every module, each in its own colour. */
+function ModuleCard({ cardRef, onClick, color, glow, delay, title, tagline, chips, icon, badge, shade = false }: {
+  cardRef: React.RefObject<HTMLButtonElement | null>; onClick: () => void; color: string; glow: string; delay: number;
+  title: string; tagline: string; chips: string[]; icon: (size: number) => React.ReactNode;
+  badge?: React.ReactNode; shade?: boolean;  // shade: darken bright colours so white text stays readable
+}) {
+  const gradient = `linear-gradient(140deg, ${color} 0%, ${color}CC 40%, #14060C 100%)`;
+  return (
+    <motion.button ref={cardRef} onClick={onClick}
+      className="w-full text-left rounded-3xl p-6 md:p-8 relative overflow-hidden"
+      style={{
+        background: shade ? `linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.42)), ${gradient}` : gradient,
+        border: `1px solid ${color}66`,
+        boxShadow: `0 0 40px ${glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
+      }}
+      initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.6, ease: EASE }}
+      whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
+      <motion.div className="absolute -right-6 -bottom-8 opacity-25"
+        animate={{ y: [0, -8, 0], rotate: [0, -3, 0] }} transition={{ duration: 5 + delay * 4, repeat: Infinity, ease: "easeInOut" }}>
+        {icon(180)}
+      </motion.div>
+      <div className="relative">
+        <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(0,0,0,0.25)" }}>{icon(30)}</div>
+        <h2 className="mt-4 text-3xl font-black uppercase tracking-[0.15em] text-white"
+          style={{ textShadow: "0 0 10px rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.4)" }}>
+          Monster <span style={{ color: "var(--c-hl)" }}>{title}</span>
+        </h2>
+        <p className="text-sm text-white/85 mt-1">{tagline}</p>
+        <div className="flex flex-wrap gap-1.5 mt-4">
+          {chips.map(t => (
+            <span key={t} className="text-[11px] px-2.5 py-1 rounded-full text-white/90"
+              style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.12)" }}>{t}</span>
+          ))}
+        </div>
+        {badge && (
+          <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: "var(--c-hl)", color: "#111" }}>
+            {badge}
+          </p>
+        )}
+        <span className="mt-6 flex items-center gap-1.5 text-sm font-bold text-white">Entrar <ArrowRight size={16} /></span>
+      </div>
+    </motion.button>
+  );
+}
+
 export default function MonsterAppHome() {
   const router = useRouter();
   const { accents } = useTheme();
@@ -108,98 +154,18 @@ export default function MonsterAppHome() {
           <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>¿Qué abrimos hoy?</p>
         </motion.div>
 
-        {/* Monster Fit */}
-        <motion.button ref={fitRef} onClick={openFit}
-          className="w-full text-left rounded-3xl p-6 md:p-8 relative overflow-hidden"
-          style={{
-            background: `linear-gradient(140deg, ${accents.main} 0%, ${accents.main}CC 40%, #14060C 100%)`,
-            border: `1px solid ${accents.light}66`,
-            boxShadow: `0 0 40px ${accents.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
-          }}
-          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.6, ease: EASE }}
-          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-          <motion.div className="absolute -right-6 -bottom-8 opacity-25"
-            animate={{ y: [0, -8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
-            <MonsterLogo size={190} />
-          </motion.div>
-          <div className="relative">
-            <MonsterLogo size={52} />
-            <h2 className="mt-4 text-3xl font-black uppercase tracking-[0.15em] text-white"
-              style={{ textShadow: "0 0 10px rgba(255,255,255,0.35)" }}>
-              Monster <span style={{ color: "var(--c-hl)" }}>Fit</span>
-            </h2>
-            <p className="text-sm text-white/80 mt-1">Salud, entrenos y comidas</p>
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              {["Entrenos", "Sueño", "Pulso", "Cuerpo"].map(t => (
-                <span key={t} className="text-[11px] px-2.5 py-1 rounded-full text-white/90"
-                  style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.12)" }}>{t}</span>
-              ))}
-            </div>
-            {active && (
-              <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full"
-                style={{ background: "var(--c-hl)", color: "#111" }}>
-                <Dumbbell size={13} />
-                {active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}
-              </p>
-            )}
-            <span className="mt-6 flex items-center gap-1.5 text-sm font-bold text-white">
-              Entrar <ArrowRight size={16} />
-            </span>
-          </div>
-        </motion.button>
-
-        {/* Monster Finanzas */}
-        <motion.button ref={finRef} onClick={openFinanzas}
-          className="w-full text-left rounded-3xl p-6 mt-3 relative overflow-hidden"
-          style={{
-            background: `linear-gradient(140deg, ${accents.light} 0%, ${accents.light}B3 35%, #14060C 100%)`,
-            border: `1px solid ${accents.light}66`,
-            boxShadow: `0 0 30px ${accents.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
-          }}
-          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.18, duration: 0.6, ease: EASE }}
-          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-          <motion.div className="absolute -right-4 -bottom-6 opacity-20 text-white"
-            animate={{ y: [0, -6, 0], rotate: [0, -4, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
-            <Wallet size={150} strokeWidth={1.2} />
-          </motion.div>
-          <div className="relative flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "rgba(0,0,0,0.25)" }}>
-              <Wallet size={24} className="text-white" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-2xl font-black uppercase tracking-[0.12em] text-white">
-                Monster <span style={{ color: "var(--c-hl)" }}>Finanzas</span>
-              </h2>
-              <p className="text-sm text-white/80">Gastos, ahorro y suscripciones, en pareja</p>
-            </div>
-            <ArrowRight size={18} className="ml-auto text-white shrink-0" />
-          </div>
-        </motion.button>
-
-        {/* Lista de la compra */}
-        <motion.button ref={shopRef} onClick={openCompra}
-          className="w-full text-left rounded-3xl p-5 mt-3 relative overflow-hidden"
-          style={{ background: "var(--surface)", border: "1px solid var(--border-col)", boxShadow: `0 0 20px ${accents.glow}` }}
-          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.26, duration: 0.6, ease: EASE }}
-          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-          <motion.div className="absolute -right-3 -bottom-5 opacity-10" style={{ color: "var(--c-hl)" }}
-            animate={{ x: [0, 8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
-            <ShoppingCart size={120} strokeWidth={1.2} />
-          </motion.div>
-          <div className="relative flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "var(--surface-2)", color: "var(--c-hl)" }}>
-              <ShoppingCart size={22} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-lg font-black" style={{ color: "var(--text-primary)" }}>Lista de la compra</p>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>Lo que falta y lo que hay en casa</p>
-            </div>
-            <ArrowRight size={18} className="ml-auto shrink-0" style={{ color: "var(--text-muted)" }} />
-          </div>
-        </motion.button>
+        <div className="space-y-4">
+          <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} glow={accents.glow} delay={0.1}
+            title="Fit" tagline="Salud, entrenos y comidas" chips={["Entrenos", "Comidas", "Sueño", "Pulso", "Cuerpo"]}
+            icon={size => <MonsterLogo size={size} />}
+            badge={active ? <><Dumbbell size={13} />{active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}</> : null} />
+          <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} glow={accents.glow} delay={0.18}
+            title="Finanzas" tagline="Gastos, ahorro y suscripciones, en pareja" chips={["Resumen", "Movimientos", "Suscripciones", "Ahorro"]}
+            icon={size => <Wallet size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} />
+          <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} glow={accents.glow} delay={0.26} shade
+            title="Compra" tagline="Lo que falta y lo que hay en casa" chips={["Lista", "Despensa", "Se descuenta al comer"]}
+            icon={size => <ShoppingCart size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} />
+        </div>
       </div>
     </div>
   );

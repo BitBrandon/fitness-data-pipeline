@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, LayoutGrid, Loader2, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
+import { Check, Loader2, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
+import BackToApp from "@/components/launcher/BackToApp";
 import { toast } from "sonner";
 import LoadingScreen from "@/components/LoadingScreen";
 import MonsterLogo from "@/components/MonsterLogo";
@@ -127,15 +128,17 @@ export default function CompraPage() {
       {/* header */}
       <header className="sticky top-0 z-20 px-4 pt-3 pb-2 space-y-3" style={{ background: "var(--bg-nav)", borderBottom: "1px solid var(--border-col)" }}>
         <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2">
+          <BackToApp variant="icon" />
           <Link href="/" className="flex items-center gap-2" title="Volver a Monster App">
             <MonsterLogo size={26} />
             <span className="text-sm font-black uppercase tracking-widest" style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main)" }}>
               Lista <span style={{ color: "var(--c-hl)" }}>de la compra</span>
             </span>
           </Link>
+          </div>
           <div className="flex items-center gap-3" style={{ color: "var(--text-muted)" }}>
             <ThemePicker compact />
-            <Link href="/" title="Monster App"><LayoutGrid size={18} /></Link>
           </div>
         </div>
         <div className="max-w-2xl mx-auto grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>

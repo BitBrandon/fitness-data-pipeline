@@ -10,13 +10,13 @@ import { useTheme } from "@/lib/theme";
 function useC() {
   const { theme, accents } = useTheme();
   const rojo   = theme === "rojo";
-  const dark   = theme === "dark" || rojo;
   const sakura = theme === "sakura";
+  const dark   = theme === "dark" || rojo || sakura;
   return {
-    grid:  rojo ? "#2A1518" : dark ? "#1E1E1E" : sakura ? "#F5D5E8" : "#F0F0F0",
-    tick:  rojo ? "#8A6A70" : dark ? "#555"    : sakura ? "#C090A8" : "#9CA3AF",
-    bg:    rojo ? "#120C0D" : dark ? "#111"    : "#FFF",
-    muted: rojo ? "#3A1C21" : dark ? "#333"    : sakura ? "#F0C8DC" : "#E5E7EB",
+    grid:  rojo ? "#2A1518" : sakura ? "#2A1520" : dark ? "#1E1E1E" : "#F0F0F0",
+    tick:  rojo ? "#8A6A70" : sakura ? "#9B7088" : dark ? "#555"    : "#9CA3AF",
+    bg:    rojo ? "#120C0D" : sakura ? "#170B11" : dark ? "#111"    : "#FFF",
+    muted: rojo ? "#3A1C21" : sakura ? "#3A1A2A" : dark ? "#333"    : "#E5E7EB",
     ...accents,
   };
 }
@@ -50,7 +50,7 @@ function Card({ title, children, accent }: {
   const { accents } = useTheme();
   const a = accent ?? accents.main;
   return (
-    <div className="rounded-2xl p-4 relative overflow-hidden" style={{
+    <div className="rounded-2xl lift p-4 relative overflow-hidden" style={{
       background: "var(--surface)",
       border: "1px solid var(--border-glow)",
       boxShadow: `0 0 24px ${a}18, inset 0 1px 0 ${a}28`,

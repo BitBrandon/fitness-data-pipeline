@@ -81,29 +81,28 @@
   --c-active-brd: rgba(215,9,47,0.38);
 }
 
-/* Sakura theme — all pinks */
+/* Sakura theme — pinks on black (a light pink background was hard to read) */
 [data-theme="sakura"] {
-  --bg:           #FDF4F7;
-  --bg-nav:       #F9ECF3;
-  --surface:      #FFFFFF;
-  --surface-2:    #FCEAF3;
-  --border-col:   #F0C4DA;
-  --border-glow:  #F09EC8;
-  --text-primary: #1E0D16;
-  --text-muted:   #9B6080;
-  --chart-grid:   #F5D5E8;
-  --chart-tick:   #C090A8;
-  --tooltip-bg:   #FFF0F6;
-  --tooltip-text: #1E0D16;
-  /* brand accents — all pink shades */
+  --bg:           #0B0609;
+  --bg-nav:       #10080C;
+  --surface:      #170B11;
+  --surface-2:    #22111A;
+  --border-col:   #3A1A2A;
+  --border-glow:  #5A1A3A;
+  --text-primary: #FBEFF5;
+  --text-muted:   #9B7088;
+  --chart-grid:   #2A1520;
+  --chart-tick:   #9B7088;
+  --tooltip-bg:   #22111A;
+  --tooltip-text: #FBEFF5;
   --c-main:       #C2185B;
   --c-light:      #E91E8C;
   --c-hl:         #FF80AB;
   --c-hl2:        #FF4FA0;
-  --c-scan:       rgba(194,24,91,0.10);
-  --c-glow:       rgba(194,24,91,0.22);
-  --c-active-bg:  rgba(194,24,91,0.10);
-  --c-active-brd: rgba(194,24,91,0.32);
+  --c-scan:       rgba(194,24,91,0.12);
+  --c-glow:       rgba(194,24,91,0.28);
+  --c-active-bg:  rgba(194,24,91,0.14);
+  --c-active-brd: rgba(194,24,91,0.40);
 }
 
 body {
@@ -187,4 +186,16 @@ body {
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--border-col) 50%, var(--surface-2) 75%);
   background-size: 200% auto;
   animation: shimmer 1.6s linear infinite;
+}
+
+/* Cards lift and glow on hover (desktop), like the Monster App home */
+@utility lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px) scale(1.01) !important;  /* beats animate-fade-up (fill-mode both) */
+      box-shadow: 0 10px 30px var(--c-glow);
+      border-color: var(--c-active-brd) !important;
+    }
+  }
 }

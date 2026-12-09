@@ -258,7 +258,7 @@ export default function WorkoutsPage() {
             { label: "Series",       value: totalSets.toLocaleString(),              color: accents.light, delay: 150 },
             { label: "Volumen total",value: `${Math.round(totalVolume/1000)}k kg`,   color: accents.hl2,   delay: 200 },
           ].map(s => (
-            <div key={s.label} className="scan-on-mount rounded-2xl p-4 animate-fade-up"
+            <div key={s.label} className="scan-on-mount rounded-2xl lift p-4 animate-fade-up"
               style={{ background: "var(--surface)", border: "1px solid var(--border-col)", animationDelay: `${s.delay}ms` }}>
               <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>{s.label}</p>
               <p className="text-xl font-black leading-none" style={{ color: s.color }}>{s.value}</p>
@@ -298,7 +298,7 @@ export default function WorkoutsPage() {
                 </p>
               )}
               {routines?.map(r => (
-                <div key={r.routine_id} className="rounded-2xl p-4 space-y-3"
+                <div key={r.routine_id} className="rounded-2xl lift p-4 space-y-3"
                   style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
                   <div>
                     <p className="text-sm font-black" style={{ color: "var(--text-primary)" }}>{r.name}</p>

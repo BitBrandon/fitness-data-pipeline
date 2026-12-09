@@ -87,7 +87,7 @@ export default function BodyPage() {
 
         {/* weekly warning */}
         {stale && (
-          <div className="rounded-2xl px-4 py-3 flex items-center gap-3 animate-fade-up"
+          <div className="rounded-2xl lift px-4 py-3 flex items-center gap-3 animate-fade-up"
             style={{ background: `${accents.hl2}14`, border: `1px solid ${accents.hl2}59`, animationDelay: "30ms" }}>
             <span className="text-xl">⚠️</span>
             <div>
@@ -103,7 +103,7 @@ export default function BodyPage() {
 
         {/* hero */}
         {latest && (
-          <div className="scan-on-mount rounded-2xl p-5 animate-fade-up"
+          <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up"
             style={{ background: "var(--surface)", border: `1px solid ${accents.hl}4D`, boxShadow: `0 0 28px ${accents.hl}14`, animationDelay: "60ms" }}>
 
             <div className="flex items-start justify-between mb-4">
@@ -187,7 +187,7 @@ export default function BodyPage() {
 
         {/* 30d trend */}
         {trend30 !== null && (
-          <div className="rounded-2xl px-5 py-4 flex items-center justify-between animate-fade-up"
+          <div className="rounded-2xl lift px-5 py-4 flex items-center justify-between animate-fade-up"
             style={{ background: "var(--surface)", border: "1px solid var(--border-col)", animationDelay: "260ms" }}>
             <div>
               <p className="text-[9px] uppercase tracking-widest mb-0.5" style={{ color: "var(--text-muted)" }}>Tendencia 30 días</p>
@@ -214,7 +214,7 @@ export default function BodyPage() {
 
         {/* monthly summary */}
         {months.length > 1 && (
-          <div className="rounded-2xl p-5 animate-fade-up"
+          <div className="rounded-2xl lift p-5 animate-fade-up"
             style={{ background: "var(--surface)", border: "1px solid var(--border-col)", animationDelay: "340ms" }}>
             <p className="text-[9px] uppercase tracking-widest mb-4" style={{ color: "var(--text-muted)" }}>Media mensual</p>
             <div className="flex items-end gap-3 h-20">

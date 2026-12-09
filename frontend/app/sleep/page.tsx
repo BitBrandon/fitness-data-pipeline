@@ -89,7 +89,7 @@ export default function SleepPage() {
 
         {/* última noche */}
         {last && lastScore !== null && (
-          <div className="scan-on-mount rounded-2xl p-5 animate-fade-up"
+          <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up"
             style={{ background: "var(--surface)", border: "1px solid var(--border-glow)", boxShadow: `0 0 24px var(--c-glow)`, animationDelay: "50ms" }}>
             <div className="flex items-start justify-between mb-4">
               <div>
@@ -141,7 +141,7 @@ export default function SleepPage() {
 
         {/* trend + best */}
         <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "240ms" }}>
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
+          <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Tendencia 7d</p>
             {trend !== null ? (
               <p className="text-xl font-black" style={{ color: trend >= 0 ? "#00C950" : accents.hl2 }}>
@@ -157,7 +157,7 @@ export default function SleepPage() {
             )}
           </div>
           {best && (
-            <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: `1px solid ${accents.hl}33` }}>
+            <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: `1px solid ${accents.hl}33` }}>
               <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Mejor noche</p>
               <p className="text-xl font-black" style={{ color: accents.hl }}>{best.duration_hours}h</p>
               <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>

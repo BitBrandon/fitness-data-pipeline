@@ -129,7 +129,7 @@ export default function MealsPage() {
         </div>
 
         {/* calories ring + macros */}
-        <div className="rounded-2xl p-4 flex items-center gap-4" style={card}>
+        <div className="rounded-2xl lift p-4 flex items-center gap-4" style={card}>
           <Ring value={t.kcal} goal={goal} color={accents.main} />
           <div className="flex-1 min-w-0 space-y-2.5">
             {editingGoal ? (
@@ -161,7 +161,7 @@ export default function MealsPage() {
           const entries = log.meals[m] ?? [];
           const kcal = entries.reduce((a, e) => a + e.kcal, 0);
           return (
-            <section key={m} className="rounded-2xl overflow-hidden" style={card}>
+            <section key={m} className="rounded-2xl overflow-hidden lift" style={card}>
               <div className="px-4 py-3 flex items-center justify-between">
                 <div>
                   <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{MEAL_LABEL[m]}</p>
@@ -195,7 +195,7 @@ export default function MealsPage() {
         })}
 
         {/* 30 days: calories vs weight */}
-        <div className="rounded-2xl p-4 space-y-2" style={card}>
+        <div className="rounded-2xl lift p-4 space-y-2" style={card}>
           <div className="flex items-end justify-between">
             <p className="text-[9px] uppercase tracking-[0.25em] font-semibold" style={{ color: "var(--text-muted)" }}>Calorías y peso · 30 días</p>
             {avg != null && <p className="text-xs" style={{ color: "var(--text-muted)" }}>Media <b style={{ color: "var(--text-primary)" }}>{avg}</b> kcal</p>}

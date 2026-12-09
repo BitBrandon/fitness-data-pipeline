@@ -112,7 +112,7 @@ export default function SettingsModal() {
                   dark:   { bg: "#0A0A0A", surface: "#1C1C1C", dot: "#8B0057"  },
                   rojo:   { bg: "#070506", surface: "#1D1214", dot: "#D7092F"  },
                   light:  { bg: "#F3F4F6", surface: "#FFFFFF", dot: "#8B0057"  },
-                  sakura: { bg: "#FDF4F7", surface: "#FCEAF3", dot: "#C2185B"  },
+                  sakura: { bg: "#0B0609", surface: "#22111A", dot: "#E91E8C"  },
                 };
                 const p = preview[t];
                 return (

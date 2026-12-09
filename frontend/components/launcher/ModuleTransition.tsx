@@ -32,7 +32,7 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
   // The module page is on screen: let the curtain go
   useEffect(() => {
     if (entry && phase === "wait" && pathname === entry.href) {
-      const t = setTimeout(() => setPhase("reveal"), 120);
+      const t = setTimeout(() => setPhase("reveal"), 350);  // hold the logo a moment before revealing
       return () => clearTimeout(t);
     }
   }, [pathname, entry, phase]);
@@ -55,16 +55,16 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
             style={{ background: `radial-gradient(120% 90% at 50% 40%, ${entry.accent} 0%, var(--bg) 75%)` }}
             initial={{ ...entry.from, borderRadius: 24 }}
             animate={{ top: 0, left: 0, width: "100vw", height: "100dvh", borderRadius: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.45, ease: "easeOut" } }}
-            transition={{ duration: 0.6, ease: EASE }}
+            exit={{ opacity: 0, transition: { duration: 0.7, ease: "easeOut" } }}
+            transition={{ duration: 1.0, ease: EASE }}
             onAnimationComplete={() => {
               if (phase === "grow") { setPhase("wait"); router.push(entry.href); }
             }}
           >
             <motion.div className="flex flex-col items-center gap-3"
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.15, duration: 0.45, ease: EASE }}>
-              <motion.div animate={{ rotate: [0, -6, 6, 0] }} transition={{ delay: 0.5, duration: 0.6 }}>
+              transition={{ delay: 0.3, duration: 0.7, ease: EASE }}>
+              <motion.div animate={{ rotate: [0, -6, 6, 0] }} transition={{ delay: 0.8, duration: 0.7 }}>
                 <MonsterLogo size={88} />
               </motion.div>
               <span className="text-2xl font-black uppercase tracking-[0.25em] text-white"

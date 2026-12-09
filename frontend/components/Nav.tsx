@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutGrid, LogOut, RefreshCw, Settings } from "lucide-react";
 import MonsterLogo from "./MonsterLogo";
-import { SectionIcon, ThemeIcon } from "./icons";
-import { useTheme, THEME_META } from "@/lib/theme";
+import { SectionIcon } from "./icons";
+import ThemePicker from "./ThemePicker";
 import { useSettings } from "@/lib/settings";
 
 function NavItem({ href, label, active }: { href: string; label: string; active: boolean }) {
@@ -34,7 +34,6 @@ export default function Nav({ username, onSync, onLogout }: {
   onLogout: () => void;
 }) {
   const pathname = usePathname();
-  const { theme, toggle } = useTheme();
   const { visibleSections, openSettings } = useSettings();
 
   return (
@@ -79,13 +78,7 @@ export default function Nav({ username, onSync, onLogout }: {
           <div className="flex items-center justify-between px-1">
             <span className="text-xs" style={{ color: "var(--text-muted)" }}>@{username}</span>
             <div className="flex items-center gap-2">
-              <button
-                onClick={toggle}
-                className="text-sm hover:opacity-80 transition-opacity"
-                title={THEME_META[theme].nextLabel}
-              >
-                <ThemeIcon theme={theme} />
-              </button>
+              <ThemePicker compact up align="left" />
               <button
                 onClick={openSettings}
                 className="text-sm hover:opacity-80 transition-opacity"
@@ -121,7 +114,7 @@ export default function Nav({ username, onSync, onLogout }: {
           </span>
         </Link>
         <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
-          <button onClick={toggle} title={THEME_META[theme].nextLabel}><ThemeIcon theme={theme} size={18} /></button>
+          <ThemePicker compact />
           <button onClick={openSettings} title="Ajustes"><Settings size={18} /></button>
           <button onClick={onSync} title="Sincronizar"><RefreshCw size={17} /></button>
           <button onClick={onLogout} title="Salir" style={{ color: "#FF3B30" }}><LogOut size={17} /></button>

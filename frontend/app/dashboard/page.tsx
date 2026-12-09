@@ -78,7 +78,7 @@ function StatTile({ icon, label, value, unit, color, spark, delay = 0 }: {
   color: string; spark: number[]; delay?: number;
 }) {
   return (
-    <div className="rounded-2xl p-4 flex flex-col justify-between overflow-hidden animate-fade-up"
+    <div className="rounded-2xl lift p-4 flex flex-col justify-between overflow-hidden animate-fade-up"
       style={{
         background: "var(--surface)",
         border: "1px solid var(--border-col)",
@@ -268,7 +268,7 @@ export default function Dashboard() {
         </div>
 
         {/* ── HERO: STEPS ── */}
-        <div className="scan-on-mount rounded-2xl p-5 animate-fade-up" style={{
+        <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up" style={{
           background: "var(--surface)",
           border: "1px solid var(--border-glow)",
           boxShadow: "0 0 30px var(--c-glow)",
@@ -333,7 +333,7 @@ export default function Dashboard() {
 
         {/* ── RECOVERY ── */}
         {(lastResting || lastHealth) && (
-          <div className="rounded-2xl px-5 py-4 animate-fade-up" style={{
+          <div className="rounded-2xl lift px-5 py-4 animate-fade-up" style={{
             background: "var(--surface)",
             border: "1px solid var(--border-col)",
             animationDelay: "250ms",
@@ -363,7 +363,7 @@ export default function Dashboard() {
 
         {/* ── SLEEP DETAIL ── */}
         {lastSleep && (
-          <div className="rounded-2xl px-5 py-4 animate-fade-up" style={{
+          <div className="rounded-2xl lift px-5 py-4 animate-fade-up" style={{
             background: "var(--surface)",
             border: "1px solid var(--border-col)",
             animationDelay: "280ms",
@@ -418,7 +418,7 @@ export default function Dashboard() {
         )}
 
         {/* ── GOAL RINGS ── */}
-        <div className="rounded-2xl py-5 px-4 animate-fade-up" style={{
+        <div className="rounded-2xl lift py-5 px-4 animate-fade-up" style={{
           background: "var(--surface)",
           border: "1px solid var(--border-glow)",
           boxShadow: "0 0 20px var(--c-glow)",

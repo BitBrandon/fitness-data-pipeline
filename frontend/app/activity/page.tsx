@@ -54,7 +54,7 @@ export default function ActivityPage() {
         </div>
 
         {today && (
-          <div className="scan-on-mount rounded-2xl p-5 animate-fade-up"
+          <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up"
             style={{ background: "var(--surface)", border: "1px solid var(--border-glow)", boxShadow: "0 0 24px var(--c-glow)", animationDelay: "50ms" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Hoy · {today.date}</p>
             <div className="flex items-end justify-between mb-3">
@@ -100,7 +100,7 @@ export default function ActivityPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "250ms" }}>
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
+          <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Tendencia 7d</p>
             {trend !== null ? (
               <p className="text-xl font-black" style={{ color: trend >= 0 ? "#00C950" : accents.hl2 }}>
@@ -109,7 +109,7 @@ export default function ActivityPage() {
             ) : <p className="text-xl font-black" style={{ color: "var(--text-muted)" }}>—</p>}
             <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>Media 7d: {avg7.toLocaleString()} pasos</p>
           </div>
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--c-active-brd)" }}>
+          <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: "1px solid var(--c-active-brd)" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>% días con meta</p>
             <p className="text-xl font-black" style={{ color: accents.hl }}>
               {data.length ? Math.round((daysHit / data.length) * 100) : 0}%

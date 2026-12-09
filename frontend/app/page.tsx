@@ -6,9 +6,9 @@ import { motion } from "motion/react";
 import { ArrowRight, Dumbbell, Lock, LogOut, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import MonsterLogo from "@/components/MonsterLogo";
-import { ThemeIcon } from "@/components/icons";
+import ThemePicker from "@/components/ThemePicker";
 import { useModuleTransition } from "@/components/launcher/ModuleTransition";
-import { THEME_META, useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme";
 import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
 
 const SOON: { title: string; tagline: string; Icon: LucideIcon }[] = [
@@ -44,7 +44,7 @@ function Backdrop() {
 
 export default function MonsterAppHome() {
   const router = useRouter();
-  const { theme, toggle, accents } = useTheme();
+  const { accents } = useTheme();
   const { enter } = useModuleTransition();
   const fitRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
@@ -95,7 +95,7 @@ export default function MonsterAppHome() {
             </span>
           </div>
           <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
-            <button onClick={toggle} title={THEME_META[theme].nextLabel}><ThemeIcon theme={theme} size={19} /></button>
+            <ThemePicker />
             <button onClick={logout} title="Salir"><LogOut size={18} /></button>
           </div>
         </header>
@@ -114,7 +114,7 @@ export default function MonsterAppHome() {
         <motion.button ref={fitRef} onClick={openFit}
           className="w-full text-left rounded-3xl p-6 md:p-8 relative overflow-hidden"
           style={{
-            background: `linear-gradient(140deg, ${accents.main} 0%, ${accents.main}AA 35%, var(--surface) 100%)`,
+            background: `linear-gradient(140deg, ${accents.main} 0%, ${accents.main}CC 40%, #14060C 100%)`,
             border: `1px solid ${accents.light}66`,
             boxShadow: `0 0 40px ${accents.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
           }}

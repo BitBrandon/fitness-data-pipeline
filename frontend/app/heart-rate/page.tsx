@@ -83,7 +83,7 @@ export default function HeartRatePage() {
 
         {/* last reading hero */}
         {last && zone && (
-          <div className="scan-on-mount rounded-2xl p-5 animate-fade-up"
+          <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up"
             style={{ background: "var(--surface)", border: "1px solid rgba(181,0,110,0.3)", boxShadow: "0 0 24px rgba(181,0,110,0.08)", animationDelay: "50ms" }}>
             <p className="text-[9px] uppercase tracking-widest mb-2" style={{ color: "var(--text-muted)" }}>Último registro · {last.date}</p>
 
@@ -126,7 +126,7 @@ export default function HeartRatePage() {
 
         {/* trend + records */}
         <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "250ms" }}>
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
+          <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Tendencia 7d</p>
             {trend !== null ? (
               <p className="text-xl font-black" style={{ color: trend <= 0 ? "#00C950" : "#FF6B35" }}>
@@ -137,7 +137,7 @@ export default function HeartRatePage() {
               {trend !== null && trend < 0 ? "Mejorando" : trend !== null && trend > 0 ? "Subiendo" : "Estable"}
             </p>
           </div>
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,59,48,0.2)" }}>
+          <div className="rounded-2xl lift p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,59,48,0.2)" }}>
             <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>FC máx registrada</p>
             <p className="text-xl font-black text-[#FF3B30]">{maxAll} bpm</p>
             <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>FC mín: {minAll} bpm</p>

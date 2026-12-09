@@ -11,6 +11,7 @@ import {
   SetType, clearActive, clock, describeSet, inputsToValues, loadActive, newId, newSet, newWorkout,
   queuePending, saveActive, timeUnit, toPayload, trainingApi, ValidationError, valuesToInputs,
 } from "@/lib/training";
+import { toast } from "sonner";
 
 type Summary = {
   title: string; seconds: number; exercises: number; sets: number; volume: number;
@@ -179,7 +180,7 @@ export default function TrainPage() {
       queuePending(workout.session_id, payload);  // no connection: send it later
       queued = true;
     }
-    if (workout.editing) { clearActive(); router.push("/workouts"); return; }
+    if (workout.editing) { clearActive(); toast.success("Cambios guardados"); router.push("/workouts"); return; }
     const records: Summary["records"] = [];
     for (const ex of workout.exercises) {
       if (ex.kind !== "weight_reps") continue;

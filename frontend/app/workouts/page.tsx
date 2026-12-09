@@ -10,6 +10,7 @@ import {
   ActiveWorkout, Routine, SessionDetail, SessionSummary, clock, describeSet, flushPending, loadActive, newWorkout,
   pendingCount, routineFromSession, saveActive, trainingApi, workoutFromRoutine, workoutFromSession,
 } from "@/lib/training";
+import { toast } from "sonner";
 
 // ── date helpers ──────────────────────────────────────────────────────────────
 const MONTHS: Record<string, number> = {
@@ -101,7 +102,6 @@ export default function WorkoutsPage() {
   const [moreHistory, setMoreHistory] = useState(false);
   const [details,   setDetails]   = useState<Record<string, SessionDetail>>({});
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  const [notice,    setNotice]    = useState("");
 
   // Gold medal uses theme accent; silver/bronze stay as fixed metal colors
   const MEDAL = [accents.hl, "#C0C0C0", "#CD7F32"];
@@ -143,7 +143,7 @@ export default function WorkoutsPage() {
   }
 
   function startRoutine(r: Routine) {
-    if (active) { setNotice("Ya tienes un entreno en curso: termínalo o descártalo antes de empezar otro."); return; }
+    if (active) { toast.warning("Ya tienes un entreno en curso", { description: "Termínalo o descártalo antes de empezar otro." }); return; }
     saveActive(workoutFromRoutine(r));
     router.push("/workouts/entrenar");
   }
@@ -157,28 +157,28 @@ export default function WorkoutsPage() {
 
   async function toggleHistory(id: string) {
     toggleSession(id);
-    if (!details[id]) detail(id).catch(() => setNotice("No se pudo cargar el entreno. ¿Hay conexión?"));
+    if (!details[id]) detail(id).catch(() => toast.error("No se pudo cargar el entreno", { description: "¿Hay conexión?" }));
   }
 
   async function editSession(id: string) {
-    if (active) { setNotice("Ya tienes un entreno abierto: termínalo o descártalo antes de editar otro."); return; }
+    if (active) { toast.warning("Ya tienes un entreno abierto", { description: "Termínalo o descártalo antes de editar otro." }); return; }
     try { saveActive(workoutFromSession(await detail(id))); router.push("/workouts/entrenar"); }
-    catch { setNotice("No se pudo abrir el entreno. ¿Hay conexión?"); }
+    catch { toast.error("No se pudo abrir el entreno", { description: "¿Hay conexión?" }); }
   }
 
   async function saveAsRoutine(id: string) {
     try {
       const d = await detail(id);
       await trainingApi.createRoutine(routineFromSession(d));
-      setNotice(`Guardado como rutina «${d.title}».`);
+      toast.success(`Guardado como rutina «${d.title}»`);
       setRoutines(await trainingApi.routines());
       setTab("rutinas");
-    } catch { setNotice("No se pudo crear la rutina. ¿Hay conexión?"); }
+    } catch { toast.error("No se pudo crear la rutina", { description: "¿Hay conexión?" }); }
   }
 
   async function deleteSession(id: string) {
-    try { await trainingApi.deleteSession(id); setConfirmDel(null); setNotice("Entreno borrado."); await load(); }
-    catch { setNotice("No se pudo borrar. ¿Hay conexión?"); }
+    try { await trainingApi.deleteSession(id); setConfirmDel(null); toast.success("Entreno borrado"); await load(); }
+    catch { toast.error("No se pudo borrar", { description: "¿Hay conexión?" }); }
   }
 
   async function loadMoreHistory() {
@@ -244,10 +244,6 @@ export default function WorkoutsPage() {
           </div>
           <span className="text-2xl text-white">{active ? "▶" : "+"}</span>
         </button>
-        {notice && (
-          <button onClick={() => setNotice("")} className="w-full text-xs text-center rounded-xl py-2"
-            style={{ background: "var(--surface)", color: accents.hl }}>{notice} ✕</button>
-        )}
         {pending > 0 && (
           <p className="text-xs text-center" style={{ color: accents.hl2 }}>
             {pending} entreno(s) guardados en el móvil, pendientes de enviar. Se reintentará al volver con conexión.

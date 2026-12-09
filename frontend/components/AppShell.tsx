@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import Nav from "./Nav";
 import RadialMenu from "./RadialMenu";
 import BotGuide from "./BotGuide";
@@ -25,9 +26,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         onSync={() => setSyncOpen(true)}
         onLogout={logout}
       />
-      <div className="md:pl-56 pt-12 md:pt-0 pb-28 md:pb-0">
+      <motion.div className="md:pl-56 pt-12 md:pt-0 pb-28 md:pb-0"
+        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
         {children}
-      </div>
+      </motion.div>
       <RadialMenu />
       <BotGuide />
       <SettingsModal />

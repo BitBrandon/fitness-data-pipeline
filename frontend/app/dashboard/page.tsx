@@ -7,6 +7,9 @@ import AppShell from "@/components/AppShell";
 import LoadingScreen from "@/components/LoadingScreen";
 import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
+import { AlertTriangle, ChartLine, Dumbbell, Flame, Play, Scale } from "lucide-react";
+import { toast } from "sonner";
+import { loadActive, newWorkout, saveActive } from "@/lib/training";
 
 const DEFAULT_STEP_GOAL    = 8000;
 const DEFAULT_CAL_GOAL     = 3000;  // total calories (BMR + active), as the Fitbit app shows
@@ -111,6 +114,7 @@ function WeightSheet({ onClose, onSaved, mainColor }: {
     try {
       await api.logWeight(w);
       setDone(true);
+      toast.success(`Peso guardado: ${w} kg`);
       setTimeout(() => { onSaved(); onClose(); }, 800);
     } catch { setSaving(false); }
   }
@@ -146,6 +150,13 @@ function WeightSheet({ onClose, onSaved, mainColor }: {
 /* ══════════════════════════════════ PAGE ══════════════════════════════════ */
 export default function Dashboard() {
   const router = useRouter();
+  const [training, setTraining] = useState(false);  // a workout in progress on this phone
+  useEffect(() => { setTraining(!!loadActive()); }, []);
+
+  function startTraining() {
+    if (!loadActive()) saveActive(newWorkout());
+    router.push("/workouts/entrenar");
+  }
   const { accents } = useTheme();
   const [activity, setActivity]     = useState<ActivityRow[]>([]);
   const [heartRate, setHeartRate]   = useState<HeartRateRow[]>([]);
@@ -245,13 +256,13 @@ export default function Dashboard() {
             {streak > 0 && (
               <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
                 style={{ background: `${accents.hl2}1F`, border: `1px solid ${accents.hl2}4D`, color: accents.hl2 }}>
-                🔥 {streak}d
+                <Flame size={13} /> {streak}d
               </span>
             )}
           </div>
           {isStale && today && (
             <p className="text-[10px] mt-1" style={{ color: accents.hl2 }}>
-              ⚠️ Último dato: {today.date} — sincroniza para actualizar
+              <span className="inline-flex items-center gap-1"><AlertTriangle size={11} /> Último dato: {today.date} — sincroniza para actualizar</span>
             </p>
           )}
         </div>
@@ -436,15 +447,20 @@ export default function Dashboard() {
 
         {/* ── QUICK ACTIONS ── */}
         <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "360ms" }}>
+          <button onClick={startTraining}
+            className="col-span-2 rounded-2xl py-4 flex items-center justify-center gap-2 font-black text-base transition-all active:scale-95"
+            style={{ background: `linear-gradient(135deg,${accents.main},${accents.light})`, color: "white", boxShadow: "0 0 18px var(--c-glow)" }}>
+            {training ? <><Play size={18} /> Continuar entreno</> : <><Dumbbell size={18} /> Entrenar</>}
+          </button>
           <button onClick={() => setShowWeight(true)}
             className="rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold text-sm transition-all active:scale-95"
-            style={{ background: `linear-gradient(135deg,${accents.main},${accents.main}CC)`, color: "white", boxShadow: "0 0 14px var(--c-glow)" }}>
-            <span>⚖️</span> Registrar peso
+            style={{ background: "var(--surface)", border: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
+            <Scale size={16} /> Registrar peso
           </button>
           <a href="/activity"
             className="rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold text-sm transition-all active:scale-95"
             style={{ background: "var(--surface)", border: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
-            <span>📊</span> Ver historial
+            <ChartLine size={16} /> Ver historial
           </a>
         </div>
 

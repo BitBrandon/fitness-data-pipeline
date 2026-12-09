@@ -10,6 +10,7 @@ import {
   Catalog, Exercise, Kind, RoutinePayload, clock, defaultRest, inputsToValues, newId, timeUnit,
   trainingApi, ValidationError, valuesToInputs,
 } from "@/lib/training";
+import { toast } from "sonner";
 
 type PlanSet = { key: string; weight: string; reps: string; duration: string; distance: string };
 type Block = { key: string; exercise_id: string; name: string; kind: Kind; rest_s: number; sets: PlanSet[] };
@@ -80,6 +81,7 @@ export default function RoutineEditor() {
     try {
       if (isNew) await trainingApi.createRoutine(payload);
       else await trainingApi.updateRoutine(params.id, payload);
+      toast.success(isNew ? `Rutina «${name.trim()}» creada` : "Rutina guardada");
       router.push("/workouts");
     } catch (e) {
       setError(e instanceof ValidationError ? e.message : "No se pudo guardar. ¿Hay conexión?");
@@ -89,7 +91,7 @@ export default function RoutineEditor() {
 
   async function remove() {
     setSaving(true);
-    try { await trainingApi.deleteRoutine(params.id); router.push("/workouts"); }
+    try { await trainingApi.deleteRoutine(params.id); toast.success("Rutina borrada"); router.push("/workouts"); }
     catch { setError("No se pudo borrar. ¿Hay conexión?"); setSaving(false); setConfirmDelete(false); }
   }
 

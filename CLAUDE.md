@@ -1,4 +1,8 @@
-# Monster Fit (fitness-data-pipeline)
+# Monster App (GitHub: monster-app; local folder: fitness-data-pipeline)
+
+Monster App holds several modules: **Monster Fit** (below) and **Monster Finanzas** (`src/finance/`, `/finanzas`).
+
+## Monster Fit
 
 Personal health & training dashboard for a couple of users (the owner and their partner). Python FastAPI backend + SQLite, Next.js frontend. Data from a Fitbit Charge 6 through the **Google Health API v4**, plus the app's own workout log (Hevy is no longer used). Part of the owner's home server plan: see the `homelab` repo (`servicios/monster-fit/`).
 

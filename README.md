@@ -1,4 +1,8 @@
-# Monster Fit
+# Monster App
+
+Personal self-hosted app with modules: **Monster Fit** (health, workouts, meals) and **Monster Finanzas** (household money: accounts, statement import, subscriptions, savings goals).
+
+## Monster Fit
 
 Personal health and training dashboard. It pulls data from a **Fitbit Charge 6** (through the Google Health API), has its **own workout log** (like Hevy), stores everything in SQLite and shows it in a web app with charts and an AI coach that explains the trends.
 

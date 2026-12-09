@@ -3,17 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowRight, Dumbbell, Lock, LogOut, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, Dumbbell, LogOut, ShoppingCart, Wallet } from "lucide-react";
 import MonsterLogo from "@/components/MonsterLogo";
 import ThemePicker from "@/components/ThemePicker";
 import { useModuleTransition } from "@/components/launcher/ModuleTransition";
 import { useTheme } from "@/lib/theme";
 import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
-
-const SOON: { title: string; tagline: string; Icon: LucideIcon }[] = [
-  { title: "Lista de la compra", tagline: "Lo que falta en casa", Icon: ShoppingCart },
-];
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -47,6 +42,7 @@ export default function MonsterAppHome() {
   const { enter } = useModuleTransition();
   const fitRef = useRef<HTMLButtonElement>(null);
   const finRef = useRef<HTMLButtonElement>(null);
+  const shopRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [username, setUsername] = useState("");
   const [active, setActive] = useState<ActiveWorkout | null>(null);
@@ -71,6 +67,7 @@ export default function MonsterAppHome() {
   }
   const openFit = () => open(fitRef, "/dashboard", "Monster Fit", accents.main);
   const openFinanzas = () => open(finRef, "/finanzas", "Monster Finanzas", accents.light);
+  const openCompra = () => open(shopRef, "/compra", "Lista de la compra", accents.hl2);
 
   function logout() {
     localStorage.removeItem("token");
@@ -181,30 +178,28 @@ export default function MonsterAppHome() {
           </div>
         </motion.button>
 
-        {/* coming soon */}
-        <div className="grid grid-cols-1 gap-3 mt-3">
-          {SOON.map(({ title, tagline, Icon }, i) => (
-            <motion.button key={title} onClick={() => toast(`${title} llegará pronto`, { description: tagline })}
-              className="text-left rounded-3xl p-5 flex items-center gap-4"
-              style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}
-              initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + i * 0.08, duration: 0.6, ease: EASE }}
-              whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
-                style={{ background: "var(--surface-2)", color: "var(--c-light)" }}>
-                <Icon size={22} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{title}</p>
-                <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>{tagline}</p>
-              </div>
-              <span className="ml-auto flex items-center gap-1 text-[10px] uppercase tracking-wider shrink-0"
-                style={{ color: "var(--text-muted)" }}>
-                <Lock size={11} /> Pronto
-              </span>
-            </motion.button>
-          ))}
-        </div>
+        {/* Lista de la compra */}
+        <motion.button ref={shopRef} onClick={openCompra}
+          className="w-full text-left rounded-3xl p-5 mt-3 relative overflow-hidden"
+          style={{ background: "var(--surface)", border: "1px solid var(--border-col)", boxShadow: `0 0 20px ${accents.glow}` }}
+          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.26, duration: 0.6, ease: EASE }}
+          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
+          <motion.div className="absolute -right-3 -bottom-5 opacity-10" style={{ color: "var(--c-hl)" }}
+            animate={{ x: [0, 8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
+            <ShoppingCart size={120} strokeWidth={1.2} />
+          </motion.div>
+          <div className="relative flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "var(--surface-2)", color: "var(--c-hl)" }}>
+              <ShoppingCart size={22} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-lg font-black" style={{ color: "var(--text-primary)" }}>Lista de la compra</p>
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>Lo que falta y lo que hay en casa</p>
+            </div>
+            <ArrowRight size={18} className="ml-auto shrink-0" style={{ color: "var(--text-muted)" }} />
+          </div>
+        </motion.button>
       </div>
     </div>
   );

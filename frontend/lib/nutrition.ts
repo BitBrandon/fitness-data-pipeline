@@ -10,7 +10,7 @@ export const MEAL_LABEL: Record<Meal, string> = {
 export type Macros = { kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
 export type FoodEntry = Macros & {
   entry_id: string; date: string; meal: Meal; name: string; grams: number | null;
-  source: "manual" | "off" | "ia"; code: string | null; logged_at: string;
+  source: "manual" | "off" | "ia" | "despensa"; code: string | null; logged_at: string;
 };
 export type DayLog = { date: string; totals: Macros; meals: Record<Meal, FoodEntry[]> };
 export type DayTotal = Macros & { date: string; entries: number };

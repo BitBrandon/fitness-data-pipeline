@@ -1,0 +1,380 @@
+"use client";
+// Lista de la compra + despensa. Made for the phone in the shop: big tick boxes, instant updates.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, LayoutGrid, Loader2, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
+import { toast } from "sonner";
+import LoadingScreen from "@/components/LoadingScreen";
+import MonsterLogo from "@/components/MonsterLogo";
+import ThemePicker from "@/components/ThemePicker";
+import { Actions, Field, Sheet, inputClass, inputStyle } from "@/components/finance/Sheet";
+import { useTheme } from "@/lib/theme";
+import { newId, ValidationError } from "@/lib/training";
+import { Product, nutritionApi } from "@/lib/nutrition";
+import { PantryData, PantryItem, pantryApi, qty } from "@/lib/pantry";
+
+type Tab = "lista" | "despensa";
+const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function byCategory(items: PantryItem[]) {
+  const groups = new Map<string, PantryItem[]>();
+  for (const i of items) groups.set(i.category, [...(groups.get(i.category) ?? []), i]);
+  return [...groups.entries()];
+}
+
+export default function CompraPage() {
+  const router = useRouter();
+  const { accents } = useTheme();
+  const [data, setData] = useState<PantryData | null>(null);
+  const [tab, setTab] = useState<Tab>("lista");
+  const [quick, setQuick] = useState("");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<Partial<PantryItem> | null>(null);
+  const [finishing, setFinishing] = useState(false);
+
+  const load = useCallback(() => pantryApi.items().then(setData).catch(() => toast.error("No se pudo cargar la lista", { description: "¿Hay conexión?" })), []);
+  useEffect(() => {
+    if (!localStorage.getItem("token")) { router.replace("/login"); return; }
+    load();
+  }, [router, load]);
+
+  /** Change the screen now, save in the background; if it fails, reload the truth. */
+  const optimistic = useCallback(async (itemId: string, patch: Partial<PantryItem>, call: () => Promise<unknown>) => {
+    setData(d => d && { ...d, items: d.items.map(i => (i.item_id === itemId ? { ...i, ...patch } : i)) });
+    try { return await call(); }
+    catch { toast.error("No se pudo guardar", { description: "¿Hay conexión?" }); load(); }
+  }, [load]);
+
+  const list = useMemo(() => data?.items.filter(i => i.on_list) ?? [], [data]);
+  const toGet = list.filter(i => !i.checked);
+  const inCart = list.filter(i => i.checked);
+  const running = useMemo(() => data?.items.filter(i => i.low && !i.on_list) ?? [], [data]);
+  const suggestions = useMemo(() => {
+    const q = fold(quick.trim());
+    if (!q || !data) return [];
+    return data.items.filter(i => !i.on_list && fold(i.name).includes(q)).slice(0, 5);
+  }, [quick, data]);
+  const pantry = useMemo(() => {
+    const q = fold(search.trim());
+    return (data?.items ?? []).filter(i => !q || fold(i.name).includes(q));
+  }, [data, search]);
+
+  if (!data) return <LoadingScreen color={accents.hl} />;
+
+  async function addToList(item: PantryItem) {
+    setQuick("");
+    await optimistic(item.item_id, { on_list: true }, () => pantryApi.setList(item.item_id, true, item.to_buy || 1));
+  }
+
+  async function quickAdd() {
+    const name = quick.trim();
+    if (!name) return;
+    const existing = data!.items.find(i => fold(i.name) === fold(name));
+    if (existing) return addToList(existing);
+    setQuick("");
+    try {
+      await pantryApi.save(newId("it_"), { name, category: "Otros", unit: "ud", quantity: 0, min_quantity: null, on_list: true, to_buy: 1,
+        grams_per_unit: null, kcal_per_unit: null, protein_per_unit: null, carbs_per_unit: null, fat_per_unit: null, code: null });
+      load();
+    } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo añadir"); }
+  }
+
+  async function finish() {
+    setFinishing(true);
+    try {
+      const r = await pantryApi.finish();
+      toast.success(`¡Compra hecha! ${r.bought.length} producto(s) a la despensa`, { description: r.bought.join(", ") });
+      load();
+    } catch { toast.error("No se pudo terminar la compra"); }
+    finally { setFinishing(false); }
+  }
+
+  async function adjust(item: PantryItem, delta: number) {
+    const next = Math.max(0, item.quantity + delta);
+    const r = await optimistic(item.item_id, { quantity: next }, () => pantryApi.adjust(item.item_id, delta)) as { added_to_list?: boolean } | undefined;
+    if (r?.added_to_list) { toast(`${item.name} se está acabando`, { description: "La he añadido a la lista." }); load(); }
+  }
+
+  const Row = ({ i }: { i: PantryItem }) => (
+    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }}
+      className="flex items-center gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--border-col)" }}>
+      <button onClick={() => optimistic(i.item_id, { checked: !i.checked }, () => pantryApi.check(i.item_id, !i.checked))}
+        aria-label={i.checked ? "Quitar del carro" : "Al carro"} className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+        style={i.checked ? { background: "#00C950", color: "#fff" } : { border: `2px solid ${accents.light}`, color: "transparent" }}>
+        <Check size={18} strokeWidth={3} />
+      </button>
+      <div className="flex-1 min-w-0" onClick={() => setEditing(i)}>
+        <p className="text-base truncate" style={{ color: i.checked ? "var(--text-muted)" : "var(--text-primary)", textDecoration: i.checked ? "line-through" : "none" }}>{i.name}</p>
+        <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>En casa: {qty(i.quantity, i.unit)}</p>
+      </div>
+      <div className="flex items-center gap-1 shrink-0">
+        <button onClick={() => i.to_buy > 1 && optimistic(i.item_id, { to_buy: i.to_buy - 1 }, () => pantryApi.setList(i.item_id, true, i.to_buy - 1))}
+          className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }} aria-label="Menos"><Minus size={14} /></button>
+        <span className="text-sm font-black w-14 text-center tabular-nums" style={{ color: "var(--text-primary)" }}>{qty(i.to_buy, i.unit)}</span>
+        <button onClick={() => optimistic(i.item_id, { to_buy: i.to_buy + 1 }, () => pantryApi.setList(i.item_id, true, i.to_buy + 1))}
+          className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }} aria-label="Más"><Plus size={14} /></button>
+        <button onClick={() => optimistic(i.item_id, { on_list: false, checked: false }, () => pantryApi.setList(i.item_id, false))}
+          className="w-7 h-7 flex items-center justify-center" style={{ color: "var(--text-muted)" }} aria-label="Quitar de la lista"><X size={15} /></button>
+      </div>
+    </motion.div>
+  );
+
+  return (
+    <div className="min-h-screen" style={{ background: "var(--bg)" }}>
+      {/* header */}
+      <header className="sticky top-0 z-20 px-4 pt-3 pb-2 space-y-3" style={{ background: "var(--bg-nav)", borderBottom: "1px solid var(--border-col)" }}>
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2" title="Volver a Monster App">
+            <MonsterLogo size={26} />
+            <span className="text-sm font-black uppercase tracking-widest" style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main)" }}>
+              Lista <span style={{ color: "var(--c-hl)" }}>de la compra</span>
+            </span>
+          </Link>
+          <div className="flex items-center gap-3" style={{ color: "var(--text-muted)" }}>
+            <ThemePicker compact />
+            <Link href="/" title="Monster App"><LayoutGrid size={18} /></Link>
+          </div>
+        </div>
+        <div className="max-w-2xl mx-auto grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
+          {(["lista", "despensa"] as Tab[]).map(t => (
+            <button key={t} onClick={() => setTab(t)} className="py-2 rounded-lg text-sm font-bold capitalize"
+              style={tab === t ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>
+              {t === "lista" ? `Lista (${toGet.length})` : `Despensa (${data.items.length})`}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-32">
+        {tab === "lista" && (
+          <>
+            {/* quick add */}
+            <div className="relative">
+              <div className="flex gap-2">
+                <input value={quick} onChange={e => setQuick(e.target.value)} onKeyDown={e => e.key === "Enter" && quickAdd()}
+                  placeholder="Añadir: leche, huevos, ensaladas…" className="flex-1 min-w-0 rounded-xl px-3 py-3 text-base outline-none" style={inputStyle} />
+                <button onClick={quickAdd} disabled={!quick.trim()} className="px-4 rounded-xl disabled:opacity-40" style={{ background: accents.main, color: "#fff" }} aria-label="Añadir">
+                  <Plus size={20} />
+                </button>
+              </div>
+              {suggestions.length > 0 && (
+                <div className="absolute z-10 left-0 right-12 mt-1 rounded-xl overflow-hidden shadow-xl" style={card}>
+                  {suggestions.map(s => (
+                    <button key={s.item_id} onClick={() => addToList(s)} className="w-full px-3 py-2.5 text-left text-sm row-hover flex justify-between"
+                      style={{ color: "var(--text-primary)" }}>
+                      <span>{s.name}</span><span className="text-[11px]" style={{ color: "var(--text-muted)" }}>en casa: {qty(s.quantity, s.unit)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {running.length > 0 && (
+              <div className="rounded-2xl p-3 space-y-2" style={{ ...card, borderColor: `${accents.hl}55` }}>
+                <p className="text-xs font-bold" style={{ color: accents.hl }}>Se está acabando</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {running.map(i => (
+                    <button key={i.item_id} onClick={() => addToList(i)} className="text-xs px-3 py-1.5 rounded-full flex items-center gap-1"
+                      style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}>
+                      <Plus size={12} /> {i.name} <span style={{ color: "var(--text-muted)" }}>({qty(i.quantity, i.unit)})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {list.length === 0 && (
+              <div className="text-center py-12 space-y-2">
+                <ShoppingCart className="mx-auto" size={36} style={{ color: accents.hl }} />
+                <p className="text-sm" style={{ color: "var(--text-muted)" }}>La lista está vacía. Escribe arriba lo que falta.</p>
+              </div>
+            )}
+
+            <AnimatePresence initial={false}>
+              {byCategory(toGet).map(([category, items]) => (
+                <section key={category} className="rounded-2xl overflow-hidden" style={card}>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>{category}</p>
+                  {items.map(i => <Row key={i.item_id} i={i} />)}
+                </section>
+              ))}
+            </AnimatePresence>
+
+            {inCart.length > 0 && (
+              <section className="rounded-2xl overflow-hidden" style={{ ...card, opacity: 0.85 }}>
+                <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "#00C950" }}>En el carro ({inCart.length})</p>
+                {inCart.map(i => <Row key={i.item_id} i={i} />)}
+              </section>
+            )}
+          </>
+        )}
+
+        {tab === "despensa" && (
+          <>
+            <div className="flex gap-2">
+              <div className="flex-1 flex items-center gap-2 rounded-xl px-3" style={inputStyle}>
+                <Search size={16} style={{ color: "var(--text-muted)" }} />
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar en casa" className="flex-1 bg-transparent py-3 text-base outline-none" />
+              </div>
+              <button onClick={() => setEditing({ unit: "ud", category: "Otros", quantity: 1 })}
+                className="px-4 rounded-xl flex items-center gap-1 text-sm font-bold" style={{ background: accents.main, color: "#fff" }}>
+                <Plus size={16} /> Producto
+              </button>
+            </div>
+            {data.items.length === 0 && (
+              <p className="text-sm text-center py-10" style={{ color: "var(--text-muted)" }}>
+                Aquí verás lo que hay en casa. Se llena solo al terminar una compra, o añade productos a mano.
+              </p>
+            )}
+            {byCategory(pantry).map(([category, items]) => (
+              <section key={category} className="rounded-2xl overflow-hidden lift" style={card}>
+                <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>{category}</p>
+                {items.map(i => (
+                  <div key={i.item_id} className="flex items-center gap-3 px-4 py-2.5" style={{ borderTop: "1px solid var(--border-col)" }}>
+                    <button onClick={() => setEditing(i)} className="flex-1 min-w-0 text-left">
+                      <p className="text-sm truncate" style={{ color: i.quantity > 0 ? "var(--text-primary)" : "var(--text-muted)" }}>{i.name}</p>
+                      <p className="text-[11px]" style={{ color: i.low ? accents.hl : "var(--text-muted)" }}>
+                        {i.on_list ? "En la lista" : i.low ? "Se está acabando" : i.kcal_per_unit != null ? `${i.kcal_per_unit} kcal por ${i.unit === "ud" ? "unidad" : i.unit}` : " "}
+                      </p>
+                    </button>
+                    <button onClick={() => adjust(i, -1)} disabled={i.quantity <= 0} className="w-8 h-8 rounded-lg flex items-center justify-center disabled:opacity-30"
+                      style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Gastar uno"><Minus size={15} /></button>
+                    <span className="text-base font-black w-16 text-center tabular-nums" style={{ color: "var(--text-primary)" }}>{qty(i.quantity, i.unit)}</span>
+                    <button onClick={() => adjust(i, 1)} className="w-8 h-8 rounded-lg flex items-center justify-center"
+                      style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Añadir uno"><Plus size={15} /></button>
+                    <button onClick={() => !i.on_list && addToList(i)} disabled={i.on_list} className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-40"
+                      style={{ background: i.on_list ? "transparent" : `${accents.main}22`, color: accents.light }}>
+                      {i.on_list ? <ShoppingCart size={14} /> : "Falta"}
+                    </button>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </>
+        )}
+      </main>
+
+      {tab === "lista" && inCart.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
+          style={{ background: "linear-gradient(transparent, var(--bg) 35%)" }}>
+          <button onClick={finish} disabled={finishing} className="max-w-2xl mx-auto w-full py-4 rounded-2xl text-base font-black flex items-center justify-center gap-2 disabled:opacity-60"
+            style={{ background: "linear-gradient(135deg,#00A843,#00C950)", color: "#fff", boxShadow: "0 0 20px rgba(0,201,80,0.35)" }}>
+            {finishing ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Terminar compra · {inCart.length} a la despensa
+          </button>
+        </div>
+      )}
+
+      {editing && <ItemSheet value={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+    </div>
+  );
+}
+
+function ItemSheet({ value, data, onClose, onSaved }: {
+  value: Partial<PantryItem>; data: PantryData; onClose: () => void; onSaved: () => void;
+}) {
+  const s = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
+  const [f, setF] = useState({
+    name: value.name ?? "", category: value.category ?? "Otros", unit: value.unit ?? "ud",
+    quantity: s(value.quantity ?? 0), min: s(value.min_quantity), grams: s(value.grams_per_unit),
+    kcal: s(value.kcal_per_unit), protein: s(value.protein_per_unit), carbs: s(value.carbs_per_unit), fat: s(value.fat_per_unit),
+  });
+  const [code, setCode] = useState(value.code ?? null);
+  const [saving, setSaving] = useState(false);
+  const [offQuery, setOffQuery] = useState("");
+  const [offResults, setOffResults] = useState<Product[] | null>(null);
+  const [offLoading, setOffLoading] = useState(false);
+  const isNew = !value.item_id;
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(v => ({ ...v, [k]: e.target.value }));
+  const n = (t: string) => { const x = Number(t.replace(",", ".")); return t.trim() && Number.isFinite(x) ? x : null; };
+
+  async function searchOff() {
+    if (offQuery.trim().length < 2) return;
+    setOffLoading(true);
+    try { setOffResults(await nutritionApi.searchFoods(offQuery.trim())); }
+    catch { toast.error("Open Food Facts no responde"); setOffResults([]); }
+    finally { setOffLoading(false); }
+  }
+
+  /** Fill calories per unit from a product (per 100 g) and the grams of one unit. */
+  function applyProduct(p: Product) {
+    const grams = n(f.grams) ?? (f.unit === "g" || f.unit === "ml" ? 1 : 100);
+    const r = (v: number | null) => (v == null ? "" : String(Math.round(v * grams) / 100).replace(".", ","));
+    setF(v => ({ ...v, name: v.name || p.name, grams: String(grams), kcal: r(p.kcal_100g), protein: r(p.protein_100g), carbs: r(p.carbs_100g), fat: r(p.fat_100g) }));
+    setCode(p.code);
+    setOffResults(null);
+    toast.success("Valores rellenados", { description: `${p.name} · ${grams} g por ${f.unit === "ud" ? "unidad" : f.unit}` });
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await pantryApi.save(value.item_id ?? newId("it_"), {
+        name: f.name, category: f.category, unit: f.unit, quantity: n(f.quantity) ?? 0, min_quantity: n(f.min),
+        on_list: value.on_list ?? false, to_buy: value.to_buy ?? 1, grams_per_unit: n(f.grams), kcal_per_unit: n(f.kcal),
+        protein_per_unit: n(f.protein), carbs_per_unit: n(f.carbs), fat_per_unit: n(f.fat), code,
+      });
+      toast.success(isNew ? `«${f.name}» añadido` : "Guardado");
+      onSaved();
+    } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo guardar"); setSaving(false); }
+  }
+
+  async function remove() {
+    try { await pantryApi.remove(value.item_id!); toast.success("Producto borrado"); onSaved(); }
+    catch { toast.error("No se pudo borrar"); }
+  }
+
+  const unitWord = f.unit === "ud" ? "unidad" : f.unit;
+  return (
+    <Sheet title={isNew ? "Nuevo producto" : f.name || "Producto"} onClose={onClose}>
+      <Field label="Nombre"><input autoFocus={isNew} value={f.name} onChange={set("name")} placeholder="Ensalada" className={inputClass} style={inputStyle} /></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Sección">
+          <select value={f.category} onChange={set("category")} className={inputClass} style={inputStyle}>
+            {data.categories.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Se cuenta en">
+          <select value={f.unit} onChange={set("unit")} className={inputClass} style={inputStyle}>
+            {data.units.map(u => <option key={u} value={u}>{u === "ud" ? "unidades" : u}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="En casa ahora"><input value={f.quantity} onChange={set("quantity")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
+        <Field label="Mínimo (avisa al bajar)"><input value={f.min} onChange={set("min")} inputMode="decimal" placeholder="—" className={inputClass} style={inputStyle} /></Field>
+      </div>
+
+      <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
+        <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>Para apuntarlo en Comidas (opcional)</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={`Gramos por ${unitWord}`}><input value={f.grams} onChange={set("grams")} inputMode="decimal" placeholder="250" className={inputClass} style={inputStyle} /></Field>
+          <Field label={`kcal por ${unitWord}`}><input value={f.kcal} onChange={set("kcal")} inputMode="decimal" placeholder="180" className={inputClass} style={inputStyle} /></Field>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Proteína g"><input value={f.protein} onChange={set("protein")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
+          <Field label="Hidratos g"><input value={f.carbs} onChange={set("carbs")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
+          <Field label="Grasa g"><input value={f.fat} onChange={set("fat")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
+        </div>
+        <div className="flex gap-2">
+          <input value={offQuery} onChange={e => setOffQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && searchOff()}
+            placeholder="Rellenar desde Open Food Facts…" className="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
+          <button onClick={searchOff} className="px-3 rounded-xl" style={{ background: "var(--c-main)", color: "#fff" }} aria-label="Buscar">
+            {offLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+          </button>
+        </div>
+        {offResults?.length === 0 && <p className="text-xs" style={{ color: "var(--text-muted)" }}>Sin resultados.</p>}
+        {offResults?.slice(0, 6).map((p, i) => (
+          <button key={`${p.code}-${i}`} onClick={() => applyProduct(p)} className="w-full text-left text-sm flex justify-between gap-2 py-1.5 row-hover rounded-lg px-1"
+            style={{ color: "var(--text-primary)" }}>
+            <span className="truncate">{p.name}{p.brand && <span style={{ color: "var(--text-muted)" }}> · {p.brand}</span>}</span>
+            <span className="shrink-0 text-xs" style={{ color: "var(--c-hl)" }}>{Math.round(p.kcal_100g)} kcal/100 g</span>
+          </button>
+        ))}
+        <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>Pon primero los gramos de una {unitWord}: los valores de Open Food Facts vienen por 100 g.</p>
+      </div>
+      <Actions onCancel={onClose} onSave={save} saving={saving} disabled={!f.name.trim()} onDelete={isNew ? undefined : remove} />
+    </Sheet>
+  );
+}

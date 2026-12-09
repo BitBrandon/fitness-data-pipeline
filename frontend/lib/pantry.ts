@@ -1,0 +1,61 @@
+// Shopping list + pantry: types and API calls (backend: /pantry).
+import { BASE, authHeaders, get } from "./api";
+import { ValidationError } from "./training";
+import type { Meal } from "./nutrition";
+
+export type PantryItem = {
+  item_id: string; name: string; category: string; unit: string;
+  quantity: number; min_quantity: number | null; on_list: boolean; to_buy: number; checked: boolean;
+  grams_per_unit: number | null; kcal_per_unit: number | null; protein_per_unit: number | null;
+  carbs_per_unit: number | null; fat_per_unit: number | null; code: string | null; last_bought: string | null;
+  low: boolean;
+};
+export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
+export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy"> & { to_buy?: number | null };
+
+/** "3 ud", "1,5 kg", "2 botellas"… */
+export function qty(n: number, unit: string) {
+  const v = Number.isInteger(n) ? String(n) : n.toLocaleString("es-ES", { maximumFractionDigits: 2 });
+  if (unit === "ud") return v;
+  const plural: Record<string, string> = { paquete: "paquetes", lata: "latas", botella: "botellas", bolsa: "bolsas" };
+  return `${v} ${n === 1 ? unit : plural[unit] ?? unit}`;
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      method, signal: controller.signal, body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+    });
+    if (res.status === 401) { localStorage.removeItem("token"); window.location.href = "/login"; throw new Error("Sesión caducada"); }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 400) throw new ValidationError(data.detail ?? "Datos no válidos");
+      throw new Error(data.detail ?? `Error ${res.status}`);
+    }
+    return res.json();
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw new Error("Sin conexión con el servidor");
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const id = (s: string) => encodeURIComponent(s);
+
+export const pantryApi = {
+  items: () => get<PantryData>("/pantry/items"),
+  save: (itemId: string, item: ItemPayload) => send<{ item_id: string }>("PUT", `/pantry/items/${id(itemId)}`, item),
+  remove: (itemId: string) => send<{ deleted: string }>("DELETE", `/pantry/items/${id(itemId)}`),
+  adjust: (itemId: string, delta: number) =>
+    send<{ item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/adjust`, { delta }),
+  setList: (itemId: string, on_list: boolean, to_buy?: number) =>
+    send<PantryItem>("POST", `/pantry/items/${id(itemId)}/list`, { on_list, to_buy }),
+  check: (itemId: string, checked: boolean) => send<PantryItem>("POST", `/pantry/items/${id(itemId)}/check`, { checked }),
+  finish: () => send<{ bought: string[] }>("POST", "/pantry/finish"),
+  consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number) =>
+    send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal }),
+};

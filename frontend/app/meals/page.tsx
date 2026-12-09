@@ -3,7 +3,7 @@
 // last 30 days of calories next to body weight.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Sparkles, Trash2, Warehouse } from "lucide-react";
 import { toast } from "sonner";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import AppShell from "@/components/AppShell";
@@ -176,7 +176,7 @@ export default function MealsPage() {
                 <div key={e.entry_id} className="px-4 py-2.5 flex items-center gap-3" style={{ borderTop: "1px solid var(--border-col)" }}>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm truncate flex items-center gap-1.5" style={{ color: "var(--text-primary)" }}>
-                      {e.source === "ia" && <Sparkles size={12} style={{ color: accents.hl }} />}{e.name}
+                      {e.source === "ia" && <Sparkles size={12} style={{ color: accents.hl }} />}{e.source === "despensa" && <Warehouse size={12} style={{ color: accents.light }} />}{e.name}
                     </p>
                     <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                       {e.grams != null && `${Math.round(e.grams)} g · `}P {Math.round(e.protein_g ?? 0)} · H {Math.round(e.carbs_g ?? 0)} · G {Math.round(e.fat_g ?? 0)}

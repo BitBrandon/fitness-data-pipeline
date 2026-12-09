@@ -60,7 +60,7 @@ export default function Nav({ username, onSync, onLogout }: {
         {/* Nav links */}
         <nav className="flex-1 px-3 py-4 space-y-1">
           {visibleSections.map(s => (
-            <NavItem key={s.href} href={s.href} label={s.label} icon={s.icon} active={pathname === s.href} />
+            <NavItem key={s.href} href={s.href} label={s.label} icon={s.icon} active={pathname === s.href || pathname.startsWith(s.href + "/")} />
           ))}
         </nav>
 

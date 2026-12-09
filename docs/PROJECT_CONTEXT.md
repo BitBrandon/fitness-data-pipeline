@@ -29,7 +29,7 @@ A personal coach that reads your data and answers: how did training go this week
 
 1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.
    - [x] Phase 1 — backend: tables, catalog, `/training` API, Hevy history migrated (91 sessions after removing 45 duplicates).
-   - [ ] Phase 2 — "Entrenar" screen (mobile first).
+   - [x] Phase 2 — "Entrenar" screen (mobile first): `frontend/app/workouts/entrenar`, state in `lib/training.ts` (localStorage + pending queue).
    - [ ] Phase 3 — routines editor; start a workout from a routine.
    - [ ] Phase 4 — remove Hevy (sync, webhook, settings field, env vars, docs).
 2. **Move to the home server** — build and test the Docker setup, Tailscale access, nightly DB backups (homelab plan, phase 5).

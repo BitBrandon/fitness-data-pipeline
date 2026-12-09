@@ -6,6 +6,7 @@ import AppShell from "@/components/AppShell";
 import { VolumeChart, ExerciseProgressChart } from "@/components/Charts";
 import LoadingScreen from "@/components/LoadingScreen";
 import { useTheme } from "@/lib/theme";
+import { ActiveWorkout, clock, flushPending, loadActive, newWorkout, pendingCount, saveActive } from "@/lib/training";
 
 // ── date helpers ──────────────────────────────────────────────────────────────
 const MONTHS: Record<string, number> = {
@@ -89,6 +90,9 @@ export default function WorkoutsPage() {
   const [tab,       setTab]       = useState<Tab>("records");
   const [expanded,  setExpanded]  = useState<Set<string>>(new Set());
   const [selExercise, setSelExercise] = useState<string>("");
+  const [active,    setActive]    = useState<ActiveWorkout | null>(null);
+  const [pending,   setPending]   = useState(0);
+  const [now,       setNow]       = useState(() => Date.now());
 
   // Gold medal uses theme accent; silver/bronze stay as fixed metal colors
   const MEDAL = [accents.hl, "#C0C0C0", "#CD7F32"];
@@ -106,7 +110,19 @@ export default function WorkoutsPage() {
     finally { setLoading(false); }
   }, [router]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setActive(loadActive());
+    setPending(pendingCount());
+    // Workouts finished without connection are sent first, then the page loads with them
+    flushPending().then(sent => { setPending(pendingCount()); return sent; }).finally(load);
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  function startWorkout() {
+    if (!active) saveActive(newWorkout());
+    router.push("/workouts/entrenar");
+  }
 
   const sessions   = useMemo(() => buildSessions(workouts), [workouts]);
   const exercises  = useMemo(() => [...new Set(workouts.map(r => r.exercise))].sort(), [workouts]);
@@ -142,12 +158,32 @@ export default function WorkoutsPage() {
 
         {/* header */}
         <div className="animate-fade-up">
-          <p className="text-[9px] tracking-[0.3em] font-semibold uppercase" style={{ color: accents.hl }}>Hevy</p>
+          <p className="text-[9px] tracking-[0.3em] font-semibold uppercase" style={{ color: accents.hl }}>Registro</p>
           <div className="flex items-center justify-between mt-0.5">
             <h1 className="text-xl font-black" style={{ color: "var(--text-primary)" }}>Entrenamientos</h1>
             <span className="text-xs" style={{ color: "var(--text-muted)" }}>{totalSess} sesiones</span>
           </div>
         </div>
+
+        {/* start / continue a workout */}
+        <button onClick={startWorkout}
+          className="w-full rounded-2xl p-4 flex items-center justify-between text-left animate-fade-up transition-all hover:scale-[1.01]"
+          style={{ background: `linear-gradient(135deg,${accents.main},${accents.main}CC)`, boxShadow: "0 0 16px var(--c-glow)" }}>
+          <div>
+            <p className="text-base font-black text-white">{active ? "Continuar entrenamiento" : "Empezar entrenamiento"}</p>
+            <p className="text-xs text-white/80">
+              {active
+                ? `${active.title} · ${clock((now - new Date(active.started_at).getTime()) / 1000)}`
+                : "Entreno vacío: añade ejercicios sobre la marcha"}
+            </p>
+          </div>
+          <span className="text-2xl text-white">{active ? "▶" : "+"}</span>
+        </button>
+        {pending > 0 && (
+          <p className="text-xs text-center" style={{ color: accents.hl2 }}>
+            {pending} entreno(s) guardados en el móvil, pendientes de enviar. Se reintentará al volver con conexión.
+          </p>
+        )}
 
         {/* stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

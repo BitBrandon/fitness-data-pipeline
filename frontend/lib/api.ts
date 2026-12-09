@@ -7,12 +7,12 @@ function token() {
   return typeof window !== "undefined" ? localStorage.getItem("token") : null;
 }
 
-function authHeaders(): HeadersInit {
+export function authHeaders(): HeadersInit {
   const t = token();
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
-async function get<T>(path: string, timeoutMs = 10_000): Promise<T> {
+export async function get<T>(path: string, timeoutMs = 10_000): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {

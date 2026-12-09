@@ -39,7 +39,15 @@ Progress (2026-12-09):
 - [x] Monster App home at `/` with the card-expands-to-screen entry animation (`components/launcher/ModuleTransition.tsx`); "Rojo" theme; Lucide icons; toasts.
 - [x] Meals v1 (`/meals`): log per meal (desayuno, comida, merienda, cena, picoteo), product search and barcodes via Open Food Facts, manual entry, daily goal ring and macros, 30-day calories vs weight chart.
 - [ ] Meal photo analysis: done in code (`src/api/claude_vision.py`, Claude Opus 5.5 vision + structured output) but off until `ANTHROPIC_API_KEY` is set.
-- [ ] Next: more Monster Fit redesign (other pages), meals in the AI coach summary, Monster Finanzas.
+- [ ] Next: more Monster Fit redesign (other pages), meals in the AI coach summary.
+- [ ] Monster Fit for the partner: she will have an **Oura** ring → Oura API (incl. cycle tracking) as a second data source, once there is a ring to test with.
+
+Monster Finanzas decisions (2026-12-09):
+- Shared by the couple: data belongs to a **household** (both members see everything); each movement records who paid.
+- Movements by hand + **bank statement import** (CSV/Excel from any bank, user maps the columns, duplicates skipped).
+- Editable categories with optional monthly budget; subscriptions (name, amount, frequency, next date → fixed monthly cost); savings goals with progress bar.
+- Home: total balance, this month's spending vs last month, fixed monthly cost, this month's savings. Subtle hover animations (liquid progress bars, chart line that redraws).
+- Later: loans (outstanding capital, instalment, interest, end date); AI comments on spending (pending: keep money data local for now).
 
 
 1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.

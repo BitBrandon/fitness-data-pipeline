@@ -87,13 +87,42 @@ TABLES = {
          "fat_g", "source", "code", "logged_at"],
         ["user_id", "entry_id"],
     ),
+    # ── Finanzas: everything belongs to a household shared by its members ──
+    "fin_members": (
+        ["username", "household_id"],
+        ["username"],
+    ),
+    "fin_accounts": (
+        ["household_id", "account_id", "name", "kind", "owner", "initial_balance", "position", "archived"],
+        ["household_id", "account_id"],
+    ),
+    "fin_categories": (
+        ["household_id", "category_id", "name", "kind", "icon", "budget_monthly", "position"],
+        ["household_id", "category_id"],
+    ),
+    "fin_movements": (
+        ["household_id", "movement_id", "account_id", "date", "amount", "concept", "category_id",
+         "paid_by", "note", "source", "import_hash", "created_at"],
+        ["household_id", "movement_id"],
+    ),
+    "fin_subscriptions": (
+        ["household_id", "sub_id", "name", "amount", "period", "next_date", "account_id", "category_id", "active"],
+        ["household_id", "sub_id"],
+    ),
+    "fin_goals": (
+        ["household_id", "goal_id", "name", "target", "saved", "deadline", "position"],
+        ["household_id", "goal_id"],
+    ),
 }
 
 _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
                  "workout", "exercise", "week", "summary_text", "source",
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
                  "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",
-                 "entry_id", "meal", "code", "logged_at"}
+                 "entry_id", "meal", "code", "logged_at",
+                 "household_id", "account_id", "owner", "category_id", "icon", "movement_id",
+                 "concept", "paid_by", "note", "import_hash", "created_at", "sub_id", "period",
+                 "next_date", "goal_id", "deadline"}
 
 
 def _create_sql(table, columns, key):

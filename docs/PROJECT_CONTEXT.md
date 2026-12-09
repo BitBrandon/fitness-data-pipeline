@@ -48,6 +48,7 @@ Monster Finanzas decisions (2026-12-09):
 - Editable categories with optional monthly budget; subscriptions (name, amount, frequency, next date → fixed monthly cost); savings goals with progress bar.
 - Home: total balance, this month's spending vs last month, fixed monthly cost, this month's savings. Subtle hover animations (liquid progress bars, chart line that redraws).
 - Later: loans (outstanding capital, instalment, interest, end date); AI comments on spending (pending: keep money data local for now).
+- [x] Monster Finanzas v1 (2026-12-09): household, accounts, categories + budgets, movements, statement import, subscriptions, goals, dashboard with liquid bars and redrawing charts.
 
 
 1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.

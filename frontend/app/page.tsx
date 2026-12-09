@@ -12,7 +12,6 @@ import { useTheme } from "@/lib/theme";
 import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
 
 const SOON: { title: string; tagline: string; Icon: LucideIcon }[] = [
-  { title: "Monster Finanzas", tagline: "Gastos, ahorro, suscripciones y préstamos", Icon: Wallet },
   { title: "Lista de la compra", tagline: "Lo que falta en casa", Icon: ShoppingCart },
 ];
 
@@ -47,6 +46,7 @@ export default function MonsterAppHome() {
   const { accents } = useTheme();
   const { enter } = useModuleTransition();
   const fitRef = useRef<HTMLButtonElement>(null);
+  const finRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [username, setUsername] = useState("");
   const [active, setActive] = useState<ActiveWorkout | null>(null);
@@ -64,12 +64,13 @@ export default function MonsterAppHome() {
 
   if (!ready) return <div className="min-h-screen" style={{ background: "var(--bg)" }} />;
 
-  function openFit() {
-    const r = fitRef.current?.getBoundingClientRect();
-    if (!r) { router.push("/dashboard"); return; }
-    enter({ href: "/dashboard", title: "Monster Fit", accent: accents.main,
-            from: { top: r.top, left: r.left, width: r.width, height: r.height } });
+  function open(ref: React.RefObject<HTMLButtonElement | null>, href: string, title: string, accent: string) {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) { router.push(href); return; }
+    enter({ href, title, accent, from: { top: r.top, left: r.left, width: r.width, height: r.height } });
   }
+  const openFit = () => open(fitRef, "/dashboard", "Monster Fit", accents.main);
+  const openFinanzas = () => open(finRef, "/finanzas", "Monster Finanzas", accents.light);
 
   function logout() {
     localStorage.removeItem("token");
@@ -151,8 +152,37 @@ export default function MonsterAppHome() {
           </div>
         </motion.button>
 
+        {/* Monster Finanzas */}
+        <motion.button ref={finRef} onClick={openFinanzas}
+          className="w-full text-left rounded-3xl p-6 mt-3 relative overflow-hidden"
+          style={{
+            background: `linear-gradient(140deg, ${accents.light} 0%, ${accents.light}B3 35%, #14060C 100%)`,
+            border: `1px solid ${accents.light}66`,
+            boxShadow: `0 0 30px ${accents.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
+          }}
+          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.18, duration: 0.6, ease: EASE }}
+          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
+          <motion.div className="absolute -right-4 -bottom-6 opacity-20 text-white"
+            animate={{ y: [0, -6, 0], rotate: [0, -4, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
+            <Wallet size={150} strokeWidth={1.2} />
+          </motion.div>
+          <div className="relative flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "rgba(0,0,0,0.25)" }}>
+              <Wallet size={24} className="text-white" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-2xl font-black uppercase tracking-[0.12em] text-white">
+                Monster <span style={{ color: "var(--c-hl)" }}>Finanzas</span>
+              </h2>
+              <p className="text-sm text-white/80">Gastos, ahorro y suscripciones, en pareja</p>
+            </div>
+            <ArrowRight size={18} className="ml-auto text-white shrink-0" />
+          </div>
+        </motion.button>
+
         {/* coming soon */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+        <div className="grid grid-cols-1 gap-3 mt-3">
           {SOON.map(({ title, tagline, Icon }, i) => (
             <motion.button key={title} onClick={() => toast(`${title} llegará pronto`, { description: tagline })}
               className="text-left rounded-3xl p-5 flex items-center gap-4"

@@ -114,7 +114,7 @@ export function HeartRateChart({ data }: { data: { date: string; hr_avg: number;
           <XAxis dataKey="date" tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} width={28} domain={["auto","auto"]} />
           <Tooltip content={<CustomTooltip unit=" bpm" />} />
-          <Area dataKey="hr_max" stroke="none" fill="url(#gHR)" name="Máx" fillOpacity={1} />
+          <Area dataKey="hr_max" stroke="none" fill="url(#gHR)" name="Máx (área)" fillOpacity={1} tooltipType="none" />
           <Line dataKey="hr_max"  stroke={c.hl2}  strokeWidth={1.5} dot={false} name="Máx" />
           <Line dataKey="hr_avg"  stroke={c.light} strokeWidth={2.5}
             dot={{ fill: c.light, r: 3, strokeWidth: 0 }}

@@ -28,7 +28,7 @@ python -m src.api.google_fit_client
 
 Start everything with `.\start.ps1`: backend on http://localhost:8001, web on http://localhost:3000.
 
-Create a user (or change a password): `python -m scripts.create_user <username>`. On the server: `docker compose exec backend python -m scripts.create_user <username>`.
+Create a user (or change a password): `python -m scripts.create_user <username>`. To share Monster Finanzas with the partner: `python -m scripts.finance_household link <partner> <you>`. On the server: `docker compose exec backend python -m scripts.create_user <username>`.
 
 ## 3. Home server (Docker)
 

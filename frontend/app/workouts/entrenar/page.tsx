@@ -132,8 +132,10 @@ export default function TrainPage() {
       ...w, exercises: w.exercises.map(ex => ex.key === exKey ? fn(ex) : ex).filter(Boolean) as ActiveExercise[],
     }));
 
-  /** What to suggest for a set: the set above in this workout, else the same set last time. */
+  /** What to suggest for a set: the routine's plan, else the set above, else the same set last time. */
   function suggestion(ex: ActiveExercise, index: number) {
+    const target = ex.sets[index]?.target;
+    if (target && Object.values(inputsToValues(ex.kind, target)).some(v => v != null)) return target;
     const above = ex.sets[index - 1];
     if (above && Object.values(inputsToValues(ex.kind, above)).some(v => v != null)) {
       return { weight: above.weight, reps: above.reps, duration: above.duration, distance: above.distance };
@@ -152,10 +154,11 @@ export default function TrainPage() {
       duration: s.duration || hint.duration, distance: s.distance || hint.distance,
     };
     if (!Object.values(inputsToValues(ex.kind, filled)).some(v => v != null)) return;
+    const rest = ex.rest_s > 0 && !workout?.editing;
     update(w => ({
       ...w,
-      rest_until: ex.rest_s > 0 ? Date.now() + ex.rest_s * 1000 : w.rest_until,
-      rest_total: ex.rest_s > 0 ? ex.rest_s : w.rest_total,
+      rest_until: rest ? Date.now() + ex.rest_s * 1000 : w.rest_until,
+      rest_total: rest ? ex.rest_s : w.rest_total,
       exercises: w.exercises.map(e => e.key !== ex.key ? e : {
         ...e, sets: e.sets.map(x => x.key === s.key ? { ...x, ...filled, done: true } : x),
       }),
@@ -172,9 +175,11 @@ export default function TrainPage() {
       await trainingApi.saveSession(workout.session_id, payload);
     } catch (e) {
       if (e instanceof ValidationError) { setError(e.message); setSaving(false); return; }
+      if (workout.editing) { setError("No se pudo guardar. ¿Hay conexión?"); setSaving(false); return; }
       queuePending(workout.session_id, payload);  // no connection: send it later
       queued = true;
     }
+    if (workout.editing) { clearActive(); router.push("/workouts"); return; }
     const records: Summary["records"] = [];
     for (const ex of workout.exercises) {
       if (ex.kind !== "weight_reps") continue;
@@ -197,6 +202,8 @@ export default function TrainPage() {
     router.push("/workouts");
   }
 
+  const editing = !!workout.editing;
+
   // ── UI ─────────────────────────────────────────────────────────────────────
   const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
   const inputStyle = { background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" };
@@ -212,11 +219,13 @@ export default function TrainPage() {
             <input value={workout.title} onChange={e => update(w => ({ ...w, title: e.target.value }))}
               className="w-full bg-transparent text-lg font-black outline-none truncate" style={{ color: "var(--text-primary)" }} />
             <p className="text-xs tabular-nums" style={{ color: "var(--text-muted)" }}>
-              <span style={{ color: accents.hl }}>{clock(elapsed)}</span> · {doneSets} series · {Math.round(volume)} kg
+              {editing
+                ? <span style={{ color: accents.hl }}>Editando · {new Date(workout.started_at).toLocaleString("es-ES", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                : <span style={{ color: accents.hl }}>{clock(elapsed)}</span>} · {doneSets} series · {Math.round(volume)} kg
             </p>
           </div>
           <button onClick={() => setConfirm("finish")} className="px-4 py-2.5 rounded-xl text-sm font-black"
-            style={{ background: accents.main, color: "#fff" }}>Terminar</button>
+            style={{ background: accents.main, color: "#fff" }}>{editing ? "Guardar" : "Terminar"}</button>
         </div>
 
         {error && <p className="text-sm text-center" style={{ color: accents.hl2 }}>{error}</p>}
@@ -338,7 +347,7 @@ export default function TrainPage() {
           + Añadir ejercicio
         </button>
         <button onClick={() => setConfirm("discard")} className="w-full py-2 text-xs" style={{ color: "var(--text-muted)" }}>
-          Descartar entreno
+          {editing ? "Cancelar cambios" : "Descartar entreno"}
         </button>
       </main>
 
@@ -378,9 +387,11 @@ export default function TrainPage() {
                 </>
               ) : (
                 <>
-                  <p className="text-base font-black" style={{ color: "var(--text-primary)" }}>¿Terminar el entreno?</p>
+                  <p className="text-base font-black" style={{ color: "var(--text-primary)" }}>
+                    {editing ? "¿Guardar los cambios?" : "¿Terminar el entreno?"}
+                  </p>
                   <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                    {doneSets} series en {clock(elapsed)}. Las series sin marcar con ✓ no se guardan.
+                    {editing ? `${doneSets} series.` : `${doneSets} series en ${clock(elapsed)}.`} Las series sin marcar con ✓ no se guardan.
                   </p>
                   {error && <p className="text-sm" style={{ color: accents.hl2 }}>{error}</p>}
                   <div className="flex gap-2">
@@ -393,8 +404,12 @@ export default function TrainPage() {
               )
             ) : (
               <>
-                <p className="text-base font-black" style={{ color: "var(--text-primary)" }}>¿Descartar el entreno?</p>
-                <p className="text-sm" style={{ color: "var(--text-muted)" }}>Se borra todo lo apuntado y no se guarda nada.</p>
+                <p className="text-base font-black" style={{ color: "var(--text-primary)" }}>
+                  {editing ? "¿Cancelar los cambios?" : "¿Descartar el entreno?"}
+                </p>
+                <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+                  {editing ? "El entreno guardado se queda como estaba." : "Se borra todo lo apuntado y no se guarda nada."}
+                </p>
                 <div className="flex gap-2">
                   <button onClick={() => setConfirm(null)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={inputStyle}>No</button>
                   <button onClick={discard} className="flex-1 py-3 rounded-xl text-sm font-black" style={{ background: accents.hl2, color: "#fff" }}>Descartar</button>

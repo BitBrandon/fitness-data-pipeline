@@ -6,7 +6,10 @@ import AppShell from "@/components/AppShell";
 import { VolumeChart, ExerciseProgressChart } from "@/components/Charts";
 import LoadingScreen from "@/components/LoadingScreen";
 import { useTheme } from "@/lib/theme";
-import { ActiveWorkout, clock, flushPending, loadActive, newWorkout, pendingCount, saveActive } from "@/lib/training";
+import {
+  ActiveWorkout, Routine, SessionDetail, SessionSummary, clock, describeSet, flushPending, loadActive, newWorkout,
+  pendingCount, routineFromSession, saveActive, trainingApi, workoutFromRoutine, workoutFromSession,
+} from "@/lib/training";
 
 // ── date helpers ──────────────────────────────────────────────────────────────
 const MONTHS: Record<string, number> = {
@@ -76,7 +79,7 @@ function buildProgression(rows: WorkoutRow[], exercise: string) {
 }
 
 // ── tab types ─────────────────────────────────────────────────────────────────
-type Tab = "records" | "sesiones" | "progresion";
+type Tab = "rutinas" | "records" | "sesiones" | "progresion";
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function WorkoutsPage() {
@@ -87,17 +90,32 @@ export default function WorkoutsPage() {
   const [prs,       setPrs]       = useState<PrRow[]>([]);
   const [summary,   setSummary]   = useState<ExSummaryRow[]>([]);
   const [loading,   setLoading]   = useState(true);
-  const [tab,       setTab]       = useState<Tab>("records");
+  const [tab,       setTab]       = useState<Tab>("rutinas");
   const [expanded,  setExpanded]  = useState<Set<string>>(new Set());
   const [selExercise, setSelExercise] = useState<string>("");
   const [active,    setActive]    = useState<ActiveWorkout | null>(null);
   const [pending,   setPending]   = useState(0);
   const [now,       setNow]       = useState(() => Date.now());
+  const [routines,  setRoutines]  = useState<Routine[] | null>(null);
+  const [history,   setHistory]   = useState<SessionSummary[]>([]);
+  const [moreHistory, setMoreHistory] = useState(false);
+  const [details,   setDetails]   = useState<Record<string, SessionDetail>>({});
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [notice,    setNotice]    = useState("");
 
   // Gold medal uses theme accent; silver/bronze stay as fixed metal colors
   const MEDAL = [accents.hl, "#C0C0C0", "#CD7F32"];
 
+  const PAGE = 20;
+  const loadTraining = useCallback(async () => {
+    try {
+      const [r, h] = await Promise.all([trainingApi.routines(), trainingApi.sessions(PAGE, 0)]);
+      setRoutines(r); setHistory(h); setMoreHistory(h.length === PAGE); setDetails({});
+    } catch { setRoutines(r => r ?? []); }
+  }, []);
+
   const load = useCallback(async () => {
+    loadTraining();
     try {
       const [w, wk, p, s] = await Promise.all([
         api.workouts(), api.weeklyVolume(), api.prs(), api.exerciseSummary(),
@@ -124,6 +142,50 @@ export default function WorkoutsPage() {
     router.push("/workouts/entrenar");
   }
 
+  function startRoutine(r: Routine) {
+    if (active) { setNotice("Ya tienes un entreno en curso: termínalo o descártalo antes de empezar otro."); return; }
+    saveActive(workoutFromRoutine(r));
+    router.push("/workouts/entrenar");
+  }
+
+  async function detail(id: string): Promise<SessionDetail> {
+    if (details[id]) return details[id];
+    const d = await trainingApi.session(id);
+    setDetails(prev => ({ ...prev, [id]: d }));
+    return d;
+  }
+
+  async function toggleHistory(id: string) {
+    toggleSession(id);
+    if (!details[id]) detail(id).catch(() => setNotice("No se pudo cargar el entreno. ¿Hay conexión?"));
+  }
+
+  async function editSession(id: string) {
+    if (active) { setNotice("Ya tienes un entreno abierto: termínalo o descártalo antes de editar otro."); return; }
+    try { saveActive(workoutFromSession(await detail(id))); router.push("/workouts/entrenar"); }
+    catch { setNotice("No se pudo abrir el entreno. ¿Hay conexión?"); }
+  }
+
+  async function saveAsRoutine(id: string) {
+    try {
+      const d = await detail(id);
+      await trainingApi.createRoutine(routineFromSession(d));
+      setNotice(`Guardado como rutina «${d.title}».`);
+      setRoutines(await trainingApi.routines());
+      setTab("rutinas");
+    } catch { setNotice("No se pudo crear la rutina. ¿Hay conexión?"); }
+  }
+
+  async function deleteSession(id: string) {
+    try { await trainingApi.deleteSession(id); setConfirmDel(null); setNotice("Entreno borrado."); await load(); }
+    catch { setNotice("No se pudo borrar. ¿Hay conexión?"); }
+  }
+
+  async function loadMoreHistory() {
+    const more = await trainingApi.sessions(PAGE, history.length).catch(() => []);
+    setHistory(h => [...h, ...more]); setMoreHistory(more.length === PAGE);
+  }
+
   const sessions   = useMemo(() => buildSessions(workouts), [workouts]);
   const exercises  = useMemo(() => [...new Set(workouts.map(r => r.exercise))].sort(), [workouts]);
 
@@ -147,6 +209,7 @@ export default function WorkoutsPage() {
     setExpanded(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const TABS: { key: Tab; label: string }[] = [
+    { key: "rutinas",    label: "Rutinas" },
     { key: "records",    label: "Records" },
     { key: "sesiones",   label: "Sesiones" },
     { key: "progresion", label: "Progresión" },
@@ -170,15 +233,21 @@ export default function WorkoutsPage() {
           className="w-full rounded-2xl p-4 flex items-center justify-between text-left animate-fade-up transition-all hover:scale-[1.01]"
           style={{ background: `linear-gradient(135deg,${accents.main},${accents.main}CC)`, boxShadow: "0 0 16px var(--c-glow)" }}>
           <div>
-            <p className="text-base font-black text-white">{active ? "Continuar entrenamiento" : "Empezar entrenamiento"}</p>
+            <p className="text-base font-black text-white">
+              {active ? (active.editing ? "Continuar editando" : "Continuar entrenamiento") : "Empezar entrenamiento"}
+            </p>
             <p className="text-xs text-white/80">
               {active
-                ? `${active.title} · ${clock((now - new Date(active.started_at).getTime()) / 1000)}`
+                ? (active.editing ? active.title : `${active.title} · ${clock((now - new Date(active.started_at).getTime()) / 1000)}`)
                 : "Entreno vacío: añade ejercicios sobre la marcha"}
             </p>
           </div>
           <span className="text-2xl text-white">{active ? "▶" : "+"}</span>
         </button>
+        {notice && (
+          <button onClick={() => setNotice("")} className="w-full text-xs text-center rounded-xl py-2"
+            style={{ background: "var(--surface)", color: accents.hl }}>{notice} ✕</button>
+        )}
         {pending > 0 && (
           <p className="text-xs text-center" style={{ color: accents.hl2 }}>
             {pending} entreno(s) guardados en el móvil, pendientes de enviar. Se reintentará al volver con conexión.
@@ -210,7 +279,7 @@ export default function WorkoutsPage() {
 
         {/* tabs */}
         <div className="animate-fade-up" style={{ animationDelay: "260ms" }}>
-          <div className="flex gap-2 mb-4">
+          <div className="flex gap-2 mb-4 overflow-x-auto">
             {TABS.map(t => (
               <button key={t.key} onClick={() => setTab(t.key)}
                 className="px-4 py-2 rounded-xl text-xs font-bold transition-all"
@@ -222,6 +291,42 @@ export default function WorkoutsPage() {
               </button>
             ))}
           </div>
+
+          {/* ── RUTINAS tab ── */}
+          {tab === "rutinas" && (
+            <div className="space-y-3">
+              {routines === null && <p className="text-sm text-center py-6" style={{ color: "var(--text-muted)" }}>Cargando…</p>}
+              {routines?.length === 0 && (
+                <p className="text-sm text-center py-4" style={{ color: "var(--text-muted)" }}>
+                  Aún no tienes rutinas. Crea una, o guarda un entreno de Sesiones como rutina.
+                </p>
+              )}
+              {routines?.map(r => (
+                <div key={r.routine_id} className="rounded-2xl p-4 space-y-3"
+                  style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
+                  <div>
+                    <p className="text-sm font-black" style={{ color: "var(--text-primary)" }}>{r.name}</p>
+                    <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                      {r.exercises.map(e => `${e.sets.length}× ${e.name}`).join(" · ")}
+                    </p>
+                    {r.notes && <p className="text-[11px] mt-1 italic" style={{ color: "var(--text-muted)" }}>{r.notes}</p>}
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => startRoutine(r)} className="flex-1 py-2.5 rounded-xl text-sm font-black"
+                      style={{ background: accents.main, color: "#fff" }}>Empezar</button>
+                    <button onClick={() => router.push(`/workouts/rutinas/${r.routine_id}`)}
+                      className="px-4 py-2.5 rounded-xl text-sm font-bold"
+                      style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>Editar</button>
+                  </div>
+                </div>
+              ))}
+              <button onClick={() => router.push("/workouts/rutinas/nueva")}
+                className="w-full py-3.5 rounded-2xl text-sm font-black"
+                style={{ background: "var(--surface)", color: accents.hl, border: `1px dashed ${accents.hl}66` }}>
+                + Nueva rutina
+              </button>
+            </div>
+          )}
 
           {/* ── RECORDS tab ── */}
           {tab === "records" && (
@@ -267,45 +372,74 @@ export default function WorkoutsPage() {
           {/* ── SESIONES tab ── */}
           {tab === "sesiones" && (
             <div className="space-y-3">
-              {sessions.map(sess => {
-                const open = expanded.has(sess.id);
+              {history.length === 0 && (
+                <p className="text-sm text-center py-8" style={{ color: "var(--text-muted)" }}>Sin entrenos aún</p>
+              )}
+              {history.map(sess => {
+                const open = expanded.has(sess.session_id);
+                const d = details[sess.session_id];
+                const when = new Date(sess.started_at).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
                 return (
-                  <div key={sess.id} className="rounded-2xl overflow-hidden transition-all"
+                  <div key={sess.session_id} className="rounded-2xl overflow-hidden transition-all"
                     style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
                     <button className="w-full px-5 py-4 flex items-center justify-between text-left"
-                      onClick={() => toggleSession(sess.id)}>
+                      onClick={() => toggleHistory(sess.session_id)}>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold truncate" style={{ color: "var(--text-primary)" }}>{sess.workout}</p>
+                        <p className="text-sm font-bold truncate" style={{ color: "var(--text-primary)" }}>{sess.title}</p>
                         <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                          {shortDate(sess.date)} · {sess.exercises.length} ejercicios · {sess.totalSets} series
+                          {when}{sess.duration_min != null && ` · ${sess.duration_min} min`} · {sess.exercises.length} ejercicios · {sess.total_sets} series
                         </p>
                       </div>
                       <div className="text-right ml-4 flex-shrink-0">
-                        <p className="text-sm font-black" style={{ color: accents.hl }}>{Math.round(sess.totalVolume / 1000)}k <span className="text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>kg</span></p>
+                        <p className="text-sm font-black" style={{ color: accents.hl }}>{(sess.total_volume / 1000).toFixed(1)}k <span className="text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>kg</span></p>
                         <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>{open ? "▲" : "▼"}</p>
                       </div>
                     </button>
 
                     {open && (
                       <div style={{ borderTop: "1px solid var(--border-col)" }}>
-                        {sess.exercises.map(ex => (
-                          <div key={ex.name} className="px-5 py-3 flex items-center justify-between row-hover"
-                            style={{ borderBottom: "1px solid var(--border-col)" }}>
-                            <div>
-                              <p className="text-sm" style={{ color: "var(--text-primary)" }}>{ex.name}</p>
-                              <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>{ex.sets} series</p>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-sm font-bold" style={{ color: accents.hl }}>{ex.maxWeight} kg</p>
-                              <p className="text-[9px]" style={{ color: "var(--text-muted)" }}>{Math.round(ex.totalVolume)} kg vol</p>
-                            </div>
+                        {!d && <p className="px-5 py-3 text-xs" style={{ color: "var(--text-muted)" }}>Cargando…</p>}
+                        {d?.exercises.map((ex, i) => (
+                          <div key={i} className="px-5 py-3" style={{ borderBottom: "1px solid var(--border-col)" }}>
+                            <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{ex.name}</p>
+                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                              {ex.sets.map((x, j) => (
+                                <span key={j} className="inline-block mr-3">
+                                  {x.set_type === "warmup" ? "C" : x.set_type === "drop" ? "D" : x.set_type === "failure" ? "F" : j + 1}: {describeSet(ex.kind, x)}
+                                </span>
+                              ))}
+                            </p>
                           </div>
                         ))}
+                        {d && (
+                          <div className="px-5 py-3 flex flex-wrap gap-2 text-xs">
+                            <button onClick={() => editSession(sess.session_id)} className="px-3 py-2 rounded-xl font-bold"
+                              style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}>Editar</button>
+                            <button onClick={() => saveAsRoutine(sess.session_id)} className="px-3 py-2 rounded-xl font-bold"
+                              style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}>Guardar como rutina</button>
+                            {confirmDel === sess.session_id ? (
+                              <>
+                                <button onClick={() => deleteSession(sess.session_id)} className="px-3 py-2 rounded-xl font-black"
+                                  style={{ background: accents.hl2, color: "#fff" }}>Sí, borrar</button>
+                                <button onClick={() => setConfirmDel(null)} className="px-3 py-2 rounded-xl"
+                                  style={{ color: "var(--text-muted)" }}>No</button>
+                              </>
+                            ) : (
+                              <button onClick={() => setConfirmDel(sess.session_id)} className="px-3 py-2 rounded-xl font-bold"
+                                style={{ background: "var(--surface-2)", color: accents.hl2 }}>Borrar</button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 );
               })}
+              {moreHistory && (
+                <button onClick={loadMoreHistory} className="w-full py-3 text-xs font-bold" style={{ color: "var(--text-muted)" }}>
+                  Ver más
+                </button>
+              )}
             </div>
           )}
 

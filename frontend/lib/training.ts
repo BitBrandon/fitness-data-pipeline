@@ -16,9 +16,10 @@ export type SetValues = {
 export type LastTime = Record<string, { started_at: string; sets: (SetValues & { set_type: SetType })[] }>;
 
 // Inputs are kept as strings while typing ("", "82.5", "1:30"); converted when saving.
-export type ActiveSet = {
+type SetInputs = { weight: string; reps: string; duration: string; distance: string };
+export type ActiveSet = SetInputs & {
   key: string; set_type: SetType; done: boolean;
-  weight: string; reps: string; duration: string; distance: string;
+  target?: SetInputs;  // planned values from the routine, shown as suggestions
 };
 export type ActiveExercise = {
   key: string; exercise_id: string; name: string; kind: Kind; rest_s: number; sets: ActiveSet[];
@@ -28,10 +29,32 @@ export type ActiveWorkout = {
   exercises: ActiveExercise[];
   rest_until: number | null;  // epoch ms when the rest timer ends
   rest_total: number;         // seconds of the running rest timer (for the progress bar)
+  editing?: { ended_at: string | null } | null;  // editing a saved workout: no timer, keep its times
+};
+
+export type RoutineBlock = {
+  exercise_id: string; name: string; kind: Kind; rest_s: number | null; sets: SetValues[];
+};
+export type Routine = {
+  routine_id: string; name: string; notes: string | null; position: number; updated_at: string;
+  exercises: RoutineBlock[];
+};
+export type RoutinePayload = {
+  name: string; notes: string | null; position: number;
+  exercises: { exercise_id: string; rest_s: number | null; sets: SetValues[] }[];
+};
+
+export type SessionSummary = {
+  session_id: string; title: string; routine_id: string | null; started_at: string; ended_at: string | null;
+  notes: string | null; source: "app" | "hevy"; duration_min: number | null; total_sets: number;
+  total_volume: number; exercises: string[];
+};
+export type SessionDetail = Omit<SessionSummary, "exercises"> & {
+  exercises: { exercise_id: string; name: string; kind: Kind; sets: (SetValues & { set_type: SetType })[] }[];
 };
 
 export type SessionPayload = {
-  title: string; routine_id: string | null; started_at: string; ended_at: string;
+  title: string; routine_id: string | null; started_at: string; ended_at: string | null;
   exercises: { exercise_id: string; rest_s: number; sets: (SetValues & { set_type: SetType })[] }[];
 };
 
@@ -136,10 +159,52 @@ export function newSet(prev?: ActiveSet): ActiveSet {
   };
 }
 
+export function defaultRest(kind: Kind): number {
+  return kind === "cardio" ? 0 : kind === "duration" ? 60 : DEFAULT_REST_S;
+}
+
+/** Start a workout from a routine: its exercises and planned sets as suggestions. */
+export function workoutFromRoutine(r: Routine): ActiveWorkout {
+  return {
+    ...newWorkout(r.name), routine_id: r.routine_id,
+    exercises: r.exercises.map(b => ({
+      key: newId(), exercise_id: b.exercise_id, name: b.name, kind: b.kind,
+      rest_s: b.rest_s ?? defaultRest(b.kind),
+      sets: (b.sets.length ? b.sets : [{}]).map(v => ({ ...newSet(), target: valuesToInputs(b.kind, v) })),
+    })),
+  };
+}
+
+/** Open a saved workout for editing: every saved set comes back ticked. */
+export function workoutFromSession(d: SessionDetail): ActiveWorkout {
+  return {
+    session_id: d.session_id, title: d.title, routine_id: d.routine_id, started_at: d.started_at,
+    rest_until: null, rest_total: 0, editing: { ended_at: d.ended_at },
+    exercises: d.exercises.map(b => ({
+      key: newId(), exercise_id: b.exercise_id, name: b.name, kind: b.kind, rest_s: defaultRest(b.kind),
+      sets: b.sets.map(v => ({ ...newSet(), ...valuesToInputs(b.kind, v), set_type: v.set_type, done: true })),
+    })),
+  };
+}
+
+/** A saved workout as a routine (sets become the planned values; warm-ups are left out). */
+export function routineFromSession(d: SessionDetail): RoutinePayload {
+  return {
+    name: d.title, notes: null, position: 0,
+    exercises: d.exercises.map(b => ({
+      exercise_id: b.exercise_id, rest_s: defaultRest(b.kind),
+      sets: b.sets.filter(x => x.set_type !== "warmup")
+        .map(x => ({ weight: x.weight, reps: x.reps, duration_s: x.duration_s, distance_km: x.distance_km })),
+    })).filter(b => b.sets.length > 0),
+  };
+}
+
 /** Only ticked sets are saved, like in Hevy. */
 export function toPayload(w: ActiveWorkout, endedAt: Date): SessionPayload {
   return {
-    title: w.title, routine_id: w.routine_id, started_at: w.started_at, ended_at: endedAt.toISOString(),
+    title: w.title, routine_id: w.routine_id, started_at: w.started_at,
+    // Editing keeps the original end time (old Hevy workouts have none)
+    ended_at: w.editing ? w.editing.ended_at : endedAt.toISOString(),
     exercises: w.exercises
       .map(ex => ({
         exercise_id: ex.exercise_id, rest_s: ex.rest_s,
@@ -221,4 +286,12 @@ export const trainingApi = {
                : Promise.resolve({} as LastTime),
   saveSession: (id: string, payload: SessionPayload) =>
     send<{ session_id: string }>("PUT", `/training/sessions/${encodeURIComponent(id)}`, payload),
+  sessions: (limit = 20, offset = 0) => get<SessionSummary[]>(`/training/sessions?limit=${limit}&offset=${offset}`),
+  session: (id: string) => get<SessionDetail>(`/training/sessions/${encodeURIComponent(id)}`),
+  deleteSession: (id: string) => send<{ deleted: string }>("DELETE", `/training/sessions/${encodeURIComponent(id)}`),
+  routines: () => get<Routine[]>("/training/routines"),
+  createRoutine: (r: RoutinePayload) => send<{ routine_id: string }>("POST", "/training/routines", r),
+  updateRoutine: (id: string, r: RoutinePayload) =>
+    send<{ routine_id: string }>("PUT", `/training/routines/${encodeURIComponent(id)}`, r),
+  deleteRoutine: (id: string) => send<{ deleted: string }>("DELETE", `/training/routines/${encodeURIComponent(id)}`),
 };

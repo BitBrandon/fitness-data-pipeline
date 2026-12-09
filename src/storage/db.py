@@ -113,6 +113,13 @@ TABLES = {
         ["household_id", "goal_id", "name", "target", "saved", "deadline", "position"],
         ["household_id", "goal_id"],
     ),
+    # ── Lista de la compra + despensa (inventory), per household like Finanzas ──
+    "pantry_items": (
+        ["household_id", "item_id", "name", "category", "unit", "quantity", "min_quantity", "on_list",
+         "to_buy", "checked", "grams_per_unit", "kcal_per_unit", "protein_per_unit", "carbs_per_unit",
+         "fat_per_unit", "code", "last_bought", "updated_at"],
+        ["household_id", "item_id"],
+    ),
 }
 
 _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
@@ -122,7 +129,7 @@ _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_
                  "entry_id", "meal", "code", "logged_at",
                  "household_id", "account_id", "owner", "category_id", "icon", "movement_id",
                  "concept", "paid_by", "note", "import_hash", "created_at", "sub_id", "period",
-                 "next_date", "goal_id", "deadline"}
+                 "next_date", "goal_id", "deadline", "item_id", "category", "unit", "last_bought"}
 
 
 def _create_sql(table, columns, key):

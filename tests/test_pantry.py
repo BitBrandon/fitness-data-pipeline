@@ -1,0 +1,104 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+from src.api_server.deps import get_current_user
+from src.api_server.main import app
+from src.nutrition import service as nutrition
+from src.pantry import service
+from src.pantry.service import PantryError
+from src.storage import db
+from src.storage import finance as households
+
+H = "brandon"
+
+
+class TempDbTest(unittest.TestCase):
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self._patch = mock.patch.object(db, "DB_PATH", Path(self._dir.name) / "test.db")
+        self._patch.start()
+        db.init_db()
+
+    def tearDown(self):
+        self._patch.stop()
+        self._dir.cleanup()
+
+    def item(self, name, **kw):
+        return service.save_item(H, {"name": name, **kw})
+
+    def get(self, item_id):
+        return next(i for i in service.list_items(H) if i["item_id"] == item_id)
+
+
+class PantryTest(TempDbTest):
+    def test_shopping_trip(self):
+        milk = self.item("Leche", category="Lácteos y huevos", unit="botella", on_list=True, to_buy=6)
+        salad = self.item("Ensalada", category="Comida preparada", on_list=True, to_buy=10)
+        self.item("Sal", category="Despensa", quantity=1)
+        service.set_checked(H, milk, True)
+        service.set_checked(H, salad, True)
+        self.assertEqual(sorted(service.finish_shopping(H)["bought"]), ["Ensalada", "Leche"])
+        self.assertEqual((self.get(milk)["quantity"], self.get(milk)["on_list"]), (6, False))
+        self.assertEqual(self.get(salad)["quantity"], 10)
+        self.assertIsNotNone(self.get(salad)["last_bought"])
+        self.assertEqual(service.finish_shopping(H)["bought"], [])  # nothing ticked any more
+
+    def test_below_minimum_goes_back_on_the_list(self):
+        milk = self.item("Leche", quantity=3, min_quantity=2)
+        r = service.adjust(H, milk, -1)
+        self.assertEqual((r["item"]["quantity"], r["added_to_list"]), (2, True))
+        self.assertTrue(self.get(milk)["on_list"])
+        self.assertEqual(service.adjust(H, milk, -5)["item"]["quantity"], 0)  # never negative
+
+    def test_consume_logs_the_meal_and_takes_it_out(self):
+        salad = self.item("Ensalada", quantity=10, grams_per_unit=250, kcal_per_unit=180, protein_per_unit=6)
+        r = service.consume(H, "brandon", salad, 1, "2026-12-10", "comida")
+        self.assertEqual(r["item"]["quantity"], 9)
+        day = nutrition.day("brandon", "2026-12-10")
+        [entry] = day["meals"]["comida"]
+        self.assertEqual((entry["name"], entry["kcal"], entry["grams"], entry["protein_g"], entry["source"]),
+                         ("Ensalada", 180, 250, 6, "despensa"))
+        two = service.consume(H, "brandon", salad, 2, "2026-12-10", "cena")
+        self.assertEqual(two["item"]["quantity"], 7)
+        self.assertEqual(nutrition.day("brandon", "2026-12-10")["totals"]["kcal"], 540)
+
+    def test_consume_without_calories_needs_them(self):
+        bread = self.item("Pan", quantity=2)
+        with self.assertRaises(PantryError):
+            service.consume(H, "brandon", bread, 1, "2026-12-10", "desayuno")
+        service.consume(H, "brandon", bread, 1, "2026-12-10", "desayuno", kcal=250)
+        self.assertEqual(self.get(bread)["quantity"], 1)
+
+    def test_validation_and_household(self):
+        self.item("Leche")
+        for bad in ({"name": " "}, {"name": "leche"}, {"name": "X", "unit": "saco"}, {"name": "Y", "category": "Nada"},
+                    {"name": "Z", "quantity": -1}):
+            with self.assertRaises(PantryError):
+                service.save_item(H, bad)
+        households.link("brandon", "brandon")
+        households.link("ana", "brandon")
+        self.assertEqual([i["name"] for i in service.list_items(households.household_of("ana"))], ["Leche"])
+        self.assertEqual(service.list_items("luis"), [])
+
+
+class ApiTest(TempDbTest):
+    def test_round_trip(self):
+        app.dependency_overrides[get_current_user] = lambda: H
+        try:
+            c = TestClient(app)
+            self.assertEqual(c.put("/pantry/items/it_salad01", json={"name": "Ensalada", "quantity": 10, "kcal_per_unit": 180}).status_code, 200)
+            self.assertEqual(c.post("/pantry/items/it_salad01/consume", json={"date": "2026-12-10", "meal": "comida"}).json()["item"]["quantity"], 9)
+            self.assertEqual(c.post("/pantry/items/it_salad01/consume", json={"date": "2026-12-10", "meal": "brunch"}).status_code, 400)
+            self.assertTrue(c.post("/pantry/items/it_salad01/list", json={"on_list": True, "to_buy": 5}).json()["on_list"])
+            self.assertEqual(len(c.get("/pantry/items").json()["items"]), 1)
+            self.assertEqual(c.delete("/pantry/items/it_salad01").status_code, 200)
+        finally:
+            app.dependency_overrides.clear()
+
+
+if __name__ == "__main__":
+    unittest.main()

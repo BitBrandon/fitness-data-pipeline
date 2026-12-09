@@ -7,7 +7,7 @@ from src.storage import nutrition as repo
 from src.training.service import LOCAL_TZ
 
 MEALS = ("desayuno", "comida", "merienda", "cena", "picoteo")
-SOURCES = ("manual", "off", "ia")
+SOURCES = ("manual", "off", "ia", "despensa")
 
 
 class NutritionError(ValueError):

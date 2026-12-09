@@ -1,0 +1,167 @@
+"""Shopping list + pantry: one table of products with how many are at home and whether
+they are on the list. Shared by the household (same as Monster Finanzas).
+
+- Buying: tick items in the shop, "finish" adds what was bought to the pantry.
+- Using: -1 at home, or "consume" from the meal log (Monster Fit), which also logs the food.
+- Below the minimum → back on the list automatically.
+"""
+
+import re
+import uuid
+from datetime import datetime
+
+from src.nutrition import service as nutrition
+from src.storage import pantry as repo
+from src.training.service import LOCAL_TZ
+
+UNITS = ("ud", "paquete", "g", "kg", "ml", "L", "lata", "botella", "bolsa")
+CATEGORIES = ("Frutas y verduras", "Carne y pescado", "Lácteos y huevos", "Panadería", "Despensa",
+              "Congelados", "Bebidas", "Snacks y dulces", "Comida preparada", "Limpieza", "Higiene", "Otros")
+
+
+class PantryError(ValueError):
+    """Invalid input; the API turns it into a 400 with this message (in Spanish)."""
+
+
+def _now():
+    return datetime.now(LOCAL_TZ).replace(tzinfo=None, microsecond=0).isoformat()
+
+
+def _num(value, field, required=False, minimum=0.0):
+    if value is None or value == "":
+        if required:
+            raise PantryError(f"Falta {field}.")
+        return None
+    try:
+        n = round(float(value), 2)
+    except (TypeError, ValueError):
+        raise PantryError(f"Valor no válido en {field}.")
+    if n < minimum or n > 100_000:
+        raise PantryError(f"{field} fuera de rango.")
+    return n
+
+
+def _public(item):
+    item = {k: v for k, v in item.items() if k != "household_id"}
+    item["on_list"], item["checked"] = bool(item["on_list"]), bool(item["checked"])
+    item["low"] = item["min_quantity"] is not None and item["quantity"] <= item["min_quantity"]
+    return item
+
+
+def list_items(household_id):
+    return [_public(i) for i in repo.items(household_id)]
+
+
+def _get(household_id, item_id):
+    item = repo.get(household_id, item_id)
+    if not item:
+        raise PantryError("Producto no encontrado.")
+    return item
+
+
+def save_item(household_id, p):
+    item_id = str(p.get("item_id") or f"it_{uuid.uuid4().hex[:12]}")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", item_id):
+        raise PantryError("Identificador no válido.")
+    name = re.sub(r"\s+", " ", str(p.get("name") or "")).strip()
+    if not name:
+        raise PantryError("El producto necesita un nombre.")
+    unit = p.get("unit") or "ud"
+    if unit not in UNITS:
+        raise PantryError("Unidad no válida.")
+    category = p.get("category") or "Otros"
+    if category not in CATEGORIES:
+        raise PantryError("Categoría no válida.")
+    if any(i["name"].lower() == name.lower() and i["item_id"] != item_id for i in repo.items(household_id)):
+        raise PantryError(f"Ya tienes «{name}» en la despensa.")
+    old = repo.get(household_id, item_id) or {}
+    row = {
+        "item_id": item_id, "name": name[:80], "category": category, "unit": unit,
+        "quantity": _num(p.get("quantity", old.get("quantity", 0)) or 0, "la cantidad"),
+        "min_quantity": _num(p.get("min_quantity"), "el mínimo"),
+        "on_list": 1 if p.get("on_list", old.get("on_list")) else 0,
+        "to_buy": _num(p.get("to_buy", old.get("to_buy")) or 1, "lo que hay que comprar", minimum=0.01),
+        "checked": 1 if old.get("checked") else 0,
+        "grams_per_unit": _num(p.get("grams_per_unit"), "los gramos por unidad"),
+        "kcal_per_unit": _num(p.get("kcal_per_unit"), "las calorías por unidad"),
+        "protein_per_unit": _num(p.get("protein_per_unit"), "la proteína"),
+        "carbs_per_unit": _num(p.get("carbs_per_unit"), "los hidratos"),
+        "fat_per_unit": _num(p.get("fat_per_unit"), "la grasa"),
+        "code": (str(p["code"])[:32] if p.get("code") else None),
+        "last_bought": old.get("last_bought"), "updated_at": _now(),
+    }
+    repo.save(household_id, [row])
+    return item_id
+
+
+def _auto_list(item):
+    """Below the minimum → on the shopping list (keeps what the user asked to buy)."""
+    if item["min_quantity"] is not None and item["quantity"] <= item["min_quantity"] and not item["on_list"]:
+        item["on_list"] = 1
+        item["to_buy"] = max(item["to_buy"] or 1, round(item["min_quantity"] - item["quantity"] + 1, 2))
+        return True
+    return False
+
+
+def adjust(household_id, item_id, delta):
+    item = _get(household_id, item_id)
+    delta = _num(delta, "la cantidad", required=True, minimum=-100_000)
+    item["quantity"] = max(0.0, round(item["quantity"] + delta, 2))
+    added = _auto_list(item)
+    item["updated_at"] = _now()
+    repo.save(household_id, [item])
+    return {"item": _public(item), "added_to_list": added}
+
+
+def set_list(household_id, item_id, on_list, to_buy=None):
+    item = _get(household_id, item_id)
+    item["on_list"] = 1 if on_list else 0
+    if to_buy is not None:
+        item["to_buy"] = _num(to_buy, "lo que hay que comprar", required=True, minimum=0.01)
+    if not on_list:
+        item["checked"] = 0
+    item["updated_at"] = _now()
+    repo.save(household_id, [item])
+    return _public(item)
+
+
+def set_checked(household_id, item_id, checked):
+    item = _get(household_id, item_id)
+    item["checked"] = 1 if checked and item["on_list"] else 0
+    repo.save(household_id, [item])
+    return _public(item)
+
+
+def finish_shopping(household_id):
+    """Everything ticked goes into the pantry and leaves the list."""
+    bought, today = [], datetime.now(LOCAL_TZ).date().isoformat()
+    rows = repo.items(household_id)
+    for item in rows:
+        if item["on_list"] and item["checked"]:
+            item["quantity"] = round(item["quantity"] + (item["to_buy"] or 1), 2)
+            item.update(on_list=0, checked=0, to_buy=1, last_bought=today, updated_at=_now())
+            bought.append(item)
+    repo.save(household_id, bought)
+    return {"bought": [i["name"] for i in bought]}
+
+
+def consume(household_id, username, item_id, amount, date, meal, kcal=None):
+    """Eat something from the pantry: log it in Monster Fit's meals and take it out of stock."""
+    item = _get(household_id, item_id)
+    amount = _num(amount, "la cantidad", required=True, minimum=0.01)
+    per = lambda key: None if item[key] is None else round(item[key] * amount, 1)
+    total_kcal = per("kcal_per_unit") if kcal is None else _num(kcal, "las calorías", required=True)
+    if total_kcal is None:
+        raise PantryError(f"«{item['name']}» no tiene calorías por unidad: indícalas.")
+    grams = per("grams_per_unit")
+    if grams is None and item["unit"] in ("g", "ml"):
+        grams = amount
+    unit = "" if item["unit"] == "ud" else f" {item['unit']}"
+    entry_id = nutrition.save_entry(username, {
+        "entry_id": f"f_{uuid.uuid4().hex[:16]}", "date": date, "meal": meal,
+        "name": f"{item['name']}" + (f" × {amount:g}{unit}" if amount != 1 or unit else ""),
+        "grams": grams, "kcal": total_kcal, "protein_g": per("protein_per_unit"), "carbs_g": per("carbs_per_unit"),
+        "fat_g": per("fat_per_unit"), "source": "despensa", "code": item["code"],
+    })
+    result = adjust(household_id, item_id, -amount)
+    return {"entry_id": entry_id, **result}

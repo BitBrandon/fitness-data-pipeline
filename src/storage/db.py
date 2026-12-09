@@ -13,6 +13,7 @@ from src.config import DB_PATH
 # Every user-specific table carries user_id.
 TABLES = {
     "users": (
+        # csv_path and hevy_api_key are left over from the Hevy era: unused, kept so old databases match
         ["username", "password_hash", "csv_path", "hevy_api_key"],
         ["username"],
     ),

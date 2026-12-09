@@ -1,12 +1,13 @@
 # Monster Fit (fitness-data-pipeline)
 
-Personal health & training dashboard for a couple of users (the owner and their partner). Python FastAPI backend + SQLite, Next.js frontend. Data from a Fitbit Charge 6 through the **Google Health API v4** and from **Hevy** (API + webhook). Part of the owner's home server plan: see the `homelab` repo (`servicios/monster-fit/`).
+Personal health & training dashboard for a couple of users (the owner and their partner). Python FastAPI backend + SQLite, Next.js frontend. Data from a Fitbit Charge 6 through the **Google Health API v4**, plus the app's own workout log (Hevy is no longer used). Part of the owner's home server plan: see the `homelab` repo (`servicios/monster-fit/`).
 
 The owner writes in Spanish; UI text and user-facing messages are in Spanish, code and comments in English.
 
 ## Run
 
-- Windows dev: `start.ps1` (backend :8001 with reload, frontend :3000, ngrok for the Hevy webhook). `restart-backend.ps1` restarts only the backend.
+- Windows dev: `start.ps1` (backend :8001 with reload, frontend :3000). `restart-backend.ps1` restarts only the backend.
+- Create a user / change a password: `python -m scripts.create_user <username>`.
 - Home server: `docker compose up -d --build` (see `compose.yaml`; data in `./data-server`).
 - Tests: `venv\Scripts\python -m unittest discover -s tests` · syntax check: `python -m compileall -q src tests scripts`.
 - First Google login (opens a browser): `python -m src.api.google_fit_client`. On the headless server, log in on a PC and copy the token file into `data-server/`.
@@ -14,9 +15,9 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 ## Layout
 
 - `src/config.py` — every path/setting comes from env vars (.env). Relative paths resolve from the project root, never from the cwd.
-- `src/api_server/` — FastAPI app (`main.py`), JWT auth, one router per data type, `/webhooks/hevy`, `/debug/*` (diagnostics for the logged-in user).
-- `src/api/` — external clients: `google_fit_client.py` (Google Health v4, despite the legacy name), `hevy_client.py`, `llm_client.py` (Groq via the OpenAI SDK).
-- `src/etl/` — fetch → normalize → store. `sync_google_fit.py` (watch), `hevy_api_sync.py` (Hevy API), `sync_hevy.py` (legacy CSV pipeline + shared upload helpers).
+- `src/api_server/` — FastAPI app (`main.py`), JWT auth, one router per data type, `/debug/*` (diagnostics for the logged-in user).
+- `src/api/` — external clients: `google_fit_client.py` (Google Health v4, despite the legacy name), `llm_client.py` (Groq via the OpenAI SDK).
+- `src/etl/` — fetch → normalize → store. `sync_google_fit.py` (watch), `add_weight.py`.
 - `src/training/` — the app's own training log (replaces Hevy): `catalog.py` (Spanish exercise catalog with stable ids + old Hevy name map), `service.py` (validation; rebuilds the flat `workouts` table and derived tables after every change). API in `src/api_server/routes/training.py` (`/training/...`).
 - `src/storage/db.py` — SQLite schema in the `TABLES` dict (columns + primary key); new columns are added automatically by `init_db()`. `repositories.py` keeps Sheets-era function names. `sheets_client.py` is legacy (only for `scripts/migrate_sheets_to_sqlite.py`).
 - `src/ai/wellness_agent.py` — builds a text summary of the user's last 7 days and asks the LLM.
@@ -29,15 +30,15 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 - Go through `src/storage` for all DB access.
 - Secrets only in `.env` (template: `.env.example`). The GitHub repo is **public**: never commit `.env`, tokens, `credentials.json`, the database or personal exports (`data/*.csv` is ignored).
 - The SQLite file must live outside OneDrive (syncing a live DB corrupts it).
-- Fail closed: the API refuses to start without `JWT_SECRET_KEY`; the Hevy webhook rejects everything if `HEVY_WEBHOOK_SECRET` is unset.
+- Fail closed: the API refuses to start without `JWT_SECRET_KEY`.
 - Background code must never open a browser (`get_credentials()` is non-interactive unless asked).
 
 ## Gotchas
 
 - Google Health API: Fitbit keeps refining recent days (sleep, resting HR), so each sync re-fetches the last 3 days and upserts.
 - **Workouts: sessions + sets are the source of truth** (`workout_sessions`, `workout_sets`). The flat `workouts` table and `exercise_summary`/`prs`/`weekly_volume` are regenerated from them by `service.rebuild_workout_tables()`: never write to them directly.
-- Hevy is being removed (decided 2026-12-09). History was migrated once with `scripts/migrate_hevy_history.py` (it held every workout twice: CSV in English/local time + API in Spanish/UTC). Keep `HEVY_SYNC_ENABLED=false`: re-enabling it would re-add duplicates.
-- Hevy dates are stored as `"%d %b %Y, %H:%M"` (CSV format) — `training_analysis.py` parses that format.
+- Hevy was removed on 2026-12-09 (no API, webhook or env vars left). Its history was migrated once with `scripts/migrate_hevy_history.py` (the old table held every workout twice: CSV in English/local time + API in Spanish/UTC); keep the script only as a record.
+- The flat `workouts` table keeps the old date format `"%d %b %Y, %H:%M"` (English months) because `training_analysis.py` and the frontend parse it; `service.legacy_date()` writes it.
 - The legacy Fitbit Web API and Google Fit REST API are dead/deprecated: don't use them.
 
 ## Roadmap

@@ -1,13 +1,14 @@
 # Monster Fit
 
-Personal health and training dashboard. It pulls data from a **Fitbit Charge 6** (through the Google Health API) and from the **Hevy** workout app, stores it in SQLite and shows it in a web app with charts and an AI coach that explains the trends.
+Personal health and training dashboard. It pulls data from a **Fitbit Charge 6** (through the Google Health API), has its **own workout log** (like Hevy), stores everything in SQLite and shows it in a web app with charts and an AI coach that explains the trends.
 
 Built for personal use by one or two people, self-hosted on a home server.
 
 ## What it does
 
 - **Watch data** (Google Health API v4): steps, calories, distance, active zone minutes, heart rate (average, min, max, resting), sleep and sleep stages, HRV, SpO2, respiratory rate, weight. Synced automatically every 15 minutes.
-- **Workouts** (Hevy): sets, reps, weights, volume, weekly volume, personal records. From the Hevy API, a webhook when a workout finishes, or a CSV export.
+- **Workout log**: start an empty workout or one from a routine, log sets on the fly (kg × reps, reps, time, cardio) with "last time" values and a rest timer. Spanish exercise catalog plus your own exercises. Works on the phone; a workout in progress survives a lost connection.
+- **Training stats**: volume, weekly volume, personal records and progress per exercise. History imported once from Hevy.
 - **Manual weight** logging.
 - **AI coach**: a weekly summary and a chat that answers questions about your own data. The numbers are computed in Python; the AI only explains them.
 - Multi-user: every row is tied to a `user_id`.
@@ -40,13 +41,14 @@ Full guide (local and Docker): [docs/SETUP.md](docs/SETUP.md). Project context a
 ```text
 src/
   config.py      settings and paths (from .env)
-  api_server/    FastAPI app, auth, routes, Hevy webhook
-  api/           Google Health, Hevy and LLM clients
+  api_server/    FastAPI app, auth, routes
+  api/           Google Health and LLM clients
+  training/      workout log: exercise catalog, sessions, routines
   etl/           sync jobs: fetch → normalize → store
   storage/       SQLite schema and helpers
   analysis/      training metrics
   ai/            wellness coach
 frontend/        Next.js web app
-scripts/         one-off tools (Sheets → SQLite migration, integration checks)
+scripts/         tools: create a user, one-off migrations (Sheets → SQLite, Hevy history)
 tests/           unit tests
 ```

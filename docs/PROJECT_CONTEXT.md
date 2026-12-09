@@ -9,8 +9,8 @@ Monster Fit is a personal wellness dashboard: it centralizes training, activity,
 Working:
 
 - Google Health API v4 sync (Fitbit Charge 6): activity, heart rate, sleep, HRV / SpO2 / respiratory rate, weight. Auto-sync every 15 min, re-fetching the last 3 days.
-- Hevy: API sync (needs Hevy Pro, off by default), webhook on workout completion, legacy CSV pipeline.
-- Derived training tables: exercise summary, PRs, weekly volume, daily summary.
+- Own workout log (replaced Hevy): routines, live workout screen, history with edit/delete. Hevy history imported once.
+- Derived training tables: exercise summary, PRs, weekly volume (rebuilt from sessions + sets).
 - Web app (Next.js): dashboard, sleep, activity, heart rate, workouts, body, debug page, sync progress, settings, light/dark themes.
 - AI coach (Groq): weekly insights and chat over the last 7 days of data.
 - JWT login, scrypt password hashes, multi-user via `user_id`.
@@ -31,7 +31,7 @@ A personal coach that reads your data and answers: how did training go this week
    - [x] Phase 1 — backend: tables, catalog, `/training` API, Hevy history migrated (91 sessions after removing 45 duplicates).
    - [x] Phase 2 — "Entrenar" screen (mobile first): `frontend/app/workouts/entrenar`, state in `lib/training.ts` (localStorage + pending queue).
    - [x] Phase 3 — routines (Rutinas tab + `frontend/app/workouts/rutinas/[id]`), start from a routine, session history with edit / delete / save as routine.
-   - [ ] Phase 4 — remove Hevy (sync, webhook, settings field, env vars, docs).
+   - [x] Phase 4 — Hevy removed: API client, sync, webhook, env vars, CLI pipeline (users now via `scripts/create_user.py`).
 2. **Move to the home server** — build and test the Docker setup, Tailscale access, nightly DB backups (homelab plan, phase 5).
 3. **Better analysis** — weekly weight trend, training consistency, recovery signals (sleep + resting HR + HRV) as structured metrics before the AI call; store AI outputs.
 4. **Push instead of polling** — Google Health API subscriptions (notifications) instead of syncing every 15 min.

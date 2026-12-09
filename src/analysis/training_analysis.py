@@ -45,30 +45,3 @@ def build_prs(df):
         })
 
     return pd.DataFrame(prs)
-
-
-def generate_summary(df, weekly, prs):
-    latest_week = weekly.iloc[-1]
-    prev_week = weekly.iloc[-2] if len(weekly) > 1 else None
-
-    summary = []
-
-    summary.append("Daily Training Report")
-    summary.append(f"- Week: {latest_week['week']}")
-    summary.append(f"- Total volume: {int(latest_week['total_volume'])} kg")
-
-    if prev_week is not None:
-        diff = latest_week["total_volume"] - prev_week["total_volume"]
-
-        if diff > 0:
-            summary.append(f"- Volume increased by {int(diff)} kg vs last week")
-        else:
-            summary.append(f"- Volume decreased by {int(abs(diff))} kg vs last week")
-
-    top_ex = df.groupby("exercise")["volume"].sum().idxmax()
-    summary.append(f"- Top exercise: {top_ex}")
-
-    last_pr = prs.iloc[-1]
-    summary.append(f"- Latest PR: {last_pr['exercise']} - {last_pr['pr_weight']} kg")
-
-    return "\n".join(summary)

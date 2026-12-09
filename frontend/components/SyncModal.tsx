@@ -93,7 +93,7 @@ export default function SyncModal({ open, onClose, onDone }: Props) {
               <div className="text-4xl">↻</div>
               <h2 className="text-lg font-black" style={{ color: "var(--text-primary)" }}>Sincronizar datos</h2>
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                Descargará los últimos <strong style={{ color: "var(--text-primary)" }}>{days} días</strong> de Google Health y Hevy.
+                Descargará los últimos <strong style={{ color: "var(--text-primary)" }}>{days} días</strong> de Google Health (reloj).
               </p>
             </div>
 
@@ -161,7 +161,6 @@ export default function SyncModal({ open, onClose, onDone }: Props) {
                 { label: "Actividad",           threshold: 20 },
                 { label: "Frecuencia cardíaca", threshold: 40 },
                 { label: "Sueño",               threshold: 60 },
-                { label: "Entrenos (Hevy)",     threshold: 85 },
               ].map(s => {
                 const done   = pct >= s.threshold;
                 const active = pct >= s.threshold - 20 && pct < s.threshold;

@@ -12,7 +12,7 @@ const HINTS: Record<string, string> = {
   "/sleep":      "Tu historial de sueño. Fucsia = profundo, rosa = REM. Son las fases más recuperadoras.",
   "/activity":   "Pasos y calorías por día. La barra te dice cuánto falta para tu meta.",
   "/heart-rate": "Tu frecuencia cardíaca en reposo. Cuanto más baja, mejor forma cardiovascular.",
-  "/workouts":   "Todos tus entrenos de Hevy. Records personales arriba. Filtra por ejercicio abajo.",
+  "/workouts":   "Empieza un entreno o una rutina. Abajo: tus rutinas, récords, sesiones y progresión por ejercicio.",
   "/body":       "Evolución de tu peso. Verde = bajando, rojo = subiendo respecto al inicio.",
 };
 

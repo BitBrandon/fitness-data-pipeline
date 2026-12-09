@@ -64,8 +64,6 @@ def create_user(username, password):
     db.write_rows("users", [{
         "username": normalized_username,
         "password_hash": hash_password(password),
-        "csv_path": "",
-        "hevy_api_key": "",
     }], mode="ignore")
     return True
 
@@ -84,86 +82,3 @@ def validate_user_password(username, password):
         return False
 
     return verify_password(password, record.get("password_hash"))
-
-
-def get_user_hevy_api_key(username: str) -> str | None:
-    """Return the user's Hevy API key, or None if not set."""
-    record = get_user_record(username)
-    if not record:
-        return None
-    key = str(record.get("hevy_api_key") or "").strip()
-    return key or None
-
-
-def get_user_csv_path(username):
-    record = get_user_record(username)
-
-    if not record:
-        return None
-
-    csv_path = str(record.get("csv_path") or "").strip()
-    return csv_path or None
-
-
-def set_user_csv_path(username, csv_path):
-    if not user_exists(username):
-        return False
-
-    db.write_rows("users", [{
-        "username": normalize_username(username),
-        "csv_path": str(csv_path).strip(),
-    }])
-    return True
-
-
-def get_or_prompt_csv_path(username):
-    csv_path = get_user_csv_path(username)
-
-    if csv_path:
-        return csv_path
-
-    while True:
-        csv_path = str(input("Path to your CSV file: ")).strip()
-
-        if not csv_path:
-            print("CSV path cannot be empty.")
-            continue
-
-        set_user_csv_path(username, csv_path)
-        return csv_path
-
-
-def authenticate_user():
-    while True:
-        username = normalize_username(input("Username: "))
-
-        if not username:
-            print("Username cannot be empty.")
-            continue
-
-        if user_exists(username):
-            for attempt in range(3):
-                password = input("Password: ")
-
-                if validate_user_password(username, password):
-                    return username
-
-                remaining = 2 - attempt
-                if remaining > 0:
-                    print(f"Contraseña incorrecta. {remaining} intento(s) restante(s).")
-                else:
-                    print("Demasiados intentos fallidos. Prueba de nuevo con otro usuario.")
-                    return None
-
-        create_choice = input("User does not exist. Create it? (y/n): ").strip().lower()
-
-        if create_choice == "y":
-            password = input("Choose a password: ")
-            create_user(username, password)
-            return username
-
-        if create_choice == "n":
-            retry_choice = input("Try again? (y/n): ").strip().lower()
-
-            if retry_choice == "n":
-                return None

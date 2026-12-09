@@ -1,5 +1,4 @@
 import logging
-import os
 import time
 
 from fastapi import APIRouter, BackgroundTasks, Depends
@@ -17,11 +16,6 @@ def _set(username: str, **kwargs):
     _status.setdefault(username, {}).update(kwargs)
 
 
-def _hevy_enabled() -> bool:
-    # Hevy API needs a paid subscription — off unless explicitly enabled
-    return os.getenv("HEVY_SYNC_ENABLED", "false").lower() == "true"
-
-
 def _run_sync(username: str, days: int):
     _set(username, state="running", pct=0, step="Iniciando...", error=None,
          started_at=time.time(), details={})
@@ -33,21 +27,6 @@ def _run_sync(username: str, days: int):
             username, days,
             progress=lambda pct, step: _set(username, pct=pct, step=step),
         )
-
-        if _hevy_enabled():
-            _set(username, pct=90, step="Sincronizando entrenos (Hevy API)...")
-            try:
-                from src.etl.hevy_api_sync import sync_all_hevy
-                from src.storage.user_auth import get_user_hevy_api_key
-                api_key = get_user_hevy_api_key(username) or os.getenv("HEVY_API_KEY", "")
-                if api_key:
-                    counts = sync_all_hevy(user_id=username, api_key=api_key)
-                    details["workouts"] = {"new": counts.get("workouts", 0)}
-                else:
-                    details["workouts"] = {"skipped": "no api key"}
-            except Exception as e:
-                logger.error("[sync:%s] workouts error: %s", username, e)
-                details["workouts"] = {"fetched": 0, "new": 0, "error": str(e)}
 
         errors = [k for k, d in details.items() if "error" in d]
         step = "¡Sincronización completada!" if not errors else f"Completada con errores en: {', '.join(errors)}"

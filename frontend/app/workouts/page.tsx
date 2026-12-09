@@ -16,7 +16,7 @@ const MONTHS: Record<string, number> = {
   Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5,
   Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11
 };
-function parseHevyDate(s: string): number {
+function parseLegacyDate(s: string): number {
   const m = s.match(/^(\d+)\s+(\w+)\s+(\d+),\s+(\d+):(\d+)/);
   if (!m) return 0;
   return new Date(+m[3], MONTHS[m[2]] ?? 0, +m[1], +m[4], +m[5]).getTime();
@@ -57,7 +57,7 @@ function buildSessions(rows: WorkoutRow[]): Session[] {
       totalVolume: exSets.reduce((t, s) => t + s.volume, 0),
     }));
     return {
-      id: key, workout, date, ts: parseHevyDate(date),
+      id: key, workout, date, ts: parseLegacyDate(date),
       totalVolume: sets.reduce((t, s) => t + s.volume, 0),
       totalSets: sets.length, exercises, rows: sets,
     };
@@ -71,7 +71,7 @@ function buildProgression(rows: WorkoutRow[], exercise: string) {
     const existing = byDate.get(r.date);
     const vol = (existing?.volume ?? 0) + r.volume;
     const max = Math.max(existing?.maxWeight ?? 0, r.weight);
-    byDate.set(r.date, { maxWeight: max, volume: vol, ts: parseHevyDate(r.date) });
+    byDate.set(r.date, { maxWeight: max, volume: vol, ts: parseLegacyDate(r.date) });
   }
   return Array.from(byDate.entries())
     .map(([date, v]) => ({ date: shortDate(date), maxWeight: v.maxWeight, volume: v.volume, ts: v.ts }))

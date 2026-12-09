@@ -3,12 +3,14 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/lib/theme";
 import { SettingsProvider } from "@/lib/settings";
+import { ModuleTransitionProvider } from "@/components/launcher/ModuleTransition";
+import AppToaster from "@/components/AppToaster";
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Monster Fit",
-  description: "Tu dashboard personal de salud y entrenamiento",
+  title: "Monster App",
+  description: "Tu app personal: salud y entrenos (Monster Fit), y más módulos en camino",
   manifest: "/manifest.json",
 };
 
@@ -22,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" className={`${geist.variable} h-full`} data-theme="dark">
       <body className="min-h-full">
-        <ThemeProvider><SettingsProvider>{children}</SettingsProvider></ThemeProvider>
+        <ThemeProvider><SettingsProvider><ModuleTransitionProvider>{children}</ModuleTransitionProvider><AppToaster /></SettingsProvider></ThemeProvider>
       </body>
     </html>
   );

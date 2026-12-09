@@ -2,7 +2,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Settings } from "lucide-react";
 import MonsterLogo from "./MonsterLogo";
+import { SectionIcon } from "./icons";
 import { useSettings } from "@/lib/settings";
 
 const R = 95;
@@ -68,7 +70,7 @@ export default function RadialMenu() {
                     boxShadow: isActive ? "0 0 14px var(--c-glow)" : "0 4px 12px rgba(0,0,0,0.35)",
                   }}
                 >
-                  {item.icon}
+                  <SectionIcon href={item.href} size={20} className={isActive ? "text-white" : ""} />
                 </div>
                 <span className="text-[9px] font-semibold tracking-wide"
                   style={{ color: isActive ? "var(--c-main)" : "var(--text-muted)" }}>
@@ -105,7 +107,7 @@ export default function RadialMenu() {
                 boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
               }}
             >
-              ⚙️
+              <Settings size={20} style={{ color: "var(--text-primary)" }} />
             </div>
             <span className="text-[9px] font-semibold tracking-wide" style={{ color: "var(--text-muted)" }}>
               Ajustes

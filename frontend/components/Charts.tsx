@@ -9,13 +9,14 @@ import { useTheme } from "@/lib/theme";
 
 function useC() {
   const { theme, accents } = useTheme();
-  const dark   = theme === "dark";
+  const rojo   = theme === "rojo";
+  const dark   = theme === "dark" || rojo;
   const sakura = theme === "sakura";
   return {
-    grid:  dark ? "#1E1E1E" : sakura ? "#F5D5E8" : "#F0F0F0",
-    tick:  dark ? "#555"    : sakura ? "#C090A8" : "#9CA3AF",
-    bg:    dark ? "#111"    : "#FFF",
-    muted: dark ? "#333"    : sakura ? "#F0C8DC" : "#E5E7EB",
+    grid:  rojo ? "#2A1518" : dark ? "#1E1E1E" : sakura ? "#F5D5E8" : "#F0F0F0",
+    tick:  rojo ? "#8A6A70" : dark ? "#555"    : sakura ? "#C090A8" : "#9CA3AF",
+    bg:    rojo ? "#120C0D" : dark ? "#111"    : "#FFF",
+    muted: rojo ? "#3A1C21" : dark ? "#333"    : sakura ? "#F0C8DC" : "#E5E7EB",
     ...accents,
   };
 }

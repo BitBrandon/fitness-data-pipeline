@@ -22,7 +22,7 @@ export default function LoginPage() {
       localStorage.setItem("token", token);
       localStorage.setItem("username", username.trim().toLowerCase());
       api.sync(30).catch(() => {});
-      router.replace("/dashboard");
+      router.replace("/");
     } catch {
       setError("Usuario o contraseña incorrectos");
     } finally {

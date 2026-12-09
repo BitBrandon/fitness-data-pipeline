@@ -25,7 +25,16 @@ Removed / legacy:
 
 A personal coach that reads your data and answers: how did training go this week, is my weight trending, am I recovering, did poor sleep affect my workouts, what should I watch next week. Tone: useful, direct, supportive. Compute facts in Python, let the AI explain them.
 
-## Roadmap
+## Vision: Monster App (decided 2026-12-09)
+
+Monster Fit becomes one module of a bigger personal app, **Monster App**: a home screen to pick a module, with an entry animation into each one. Planned modules (ideas, in rough order):
+
+- **Monster Fit** — this app (watch data, workout log, weight, AI coach) + a new **meals** section: photo of a meal → AI estimates foods and calories, food log, calories vs weight trend.
+- **Monster Finanzas** — the household spreadsheet, but better: balances, spending, savings, monthly subscriptions (fixed monthly cost), loans. Manual entry first; bank connections not required.
+- **Lista de la compra** — a simple shared shopping list.
+
+Current priority: (1) the Monster App home screen and the entry animation into Monster Fit, (2) a visual redesign of Monster Fit, (3) meals with photo + AI.
+
 
 1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.
    - [x] Phase 1 — backend: tables, catalog, `/training` API, Hevy history migrated (91 sessions after removing 45 duplicates).

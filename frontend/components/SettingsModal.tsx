@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useSettings, ALL_SECTIONS } from "@/lib/settings";
-import { useTheme, THEME_META, type Theme } from "@/lib/theme";
+import { useTheme, THEME_META, CYCLE, type Theme } from "@/lib/theme";
 
 function GoalInput({
   label, value, unit, min, max, step = 1,
@@ -104,12 +104,13 @@ export default function SettingsModal() {
           <div>
             <p className="text-[10px] uppercase tracking-widest font-semibold mb-3"
               style={{ color: "var(--c-main)" }}>Apariencia</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(["dark", "light", "sakura"] as Theme[]).map(t => {
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CYCLE.map((t: Theme) => {
                 const meta = THEME_META[t];
                 const active = theme === t;
                 const preview: Record<Theme, { bg: string; surface: string; dot: string }> = {
                   dark:   { bg: "#0A0A0A", surface: "#1C1C1C", dot: "#8B0057"  },
+                  rojo:   { bg: "#070506", surface: "#1D1214", dot: "#D7092F"  },
                   light:  { bg: "#F3F4F6", surface: "#FFFFFF", dot: "#8B0057"  },
                   sakura: { bg: "#FDF4F7", surface: "#FCEAF3", dot: "#C2185B"  },
                 };

@@ -1,16 +1,181 @@
 "use client";
-import { useEffect } from "react";
+// Monster App home: pick a module. Monster Fit opens with the card-expands-to-screen animation.
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import { ArrowRight, Dumbbell, Lock, LogOut, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import MonsterLogo from "@/components/MonsterLogo";
+import { ThemeIcon } from "@/components/icons";
+import { useModuleTransition } from "@/components/launcher/ModuleTransition";
+import { THEME_META, useTheme } from "@/lib/theme";
+import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
 
-export default function Home() {
-  const router = useRouter();
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    router.replace(token ? "/dashboard" : "/login");
-  }, [router]);
+const SOON: { title: string; tagline: string; Icon: LucideIcon }[] = [
+  { title: "Monster Finanzas", tagline: "Gastos, ahorro, suscripciones y préstamos", Icon: Wallet },
+  { title: "Lista de la compra", tagline: "Lo que falta en casa", Icon: ShoppingCart },
+];
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+function greeting(h: number) {
+  return h < 6 ? "Buenas noches" : h < 13 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
+}
+
+/** Slow-moving glows in the brand colours + a faint grid. */
+function Backdrop() {
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
-      <div className="w-6 h-6 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: "var(--c-main) transparent transparent transparent" }} />
+    <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden>
+      <motion.div className="absolute w-[60vmax] h-[60vmax] rounded-full blur-3xl opacity-30"
+        style={{ background: "radial-gradient(circle, var(--c-main), transparent 65%)", top: "-20vmax", left: "-15vmax" }}
+        animate={{ x: [0, 60, 0], y: [0, 40, 0] }} transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }} />
+      <motion.div className="absolute w-[50vmax] h-[50vmax] rounded-full blur-3xl opacity-25"
+        style={{ background: "radial-gradient(circle, #D7092F, transparent 65%)", bottom: "-20vmax", right: "-15vmax" }}
+        animate={{ x: [0, -50, 0], y: [0, -30, 0] }} transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }} />
+      <div className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage: "linear-gradient(var(--text-muted) 1px, transparent 1px), linear-gradient(90deg, var(--text-muted) 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+          maskImage: "radial-gradient(ellipse at center, black 30%, transparent 75%)",
+        }} />
+    </div>
+  );
+}
+
+export default function MonsterAppHome() {
+  const router = useRouter();
+  const { theme, toggle, accents } = useTheme();
+  const { enter } = useModuleTransition();
+  const fitRef = useRef<HTMLButtonElement>(null);
+  const [ready, setReady] = useState(false);
+  const [username, setUsername] = useState("");
+  const [active, setActive] = useState<ActiveWorkout | null>(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    if (!localStorage.getItem("token")) { router.replace("/login"); return; }
+    setUsername(localStorage.getItem("username") ?? "");
+    setActive(loadActive());
+    setReady(true);
+    router.prefetch("/dashboard");
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, [router]);
+
+  if (!ready) return <div className="min-h-screen" style={{ background: "var(--bg)" }} />;
+
+  function openFit() {
+    const r = fitRef.current?.getBoundingClientRect();
+    if (!r) { router.push("/dashboard"); return; }
+    enter({ href: "/dashboard", title: "Monster Fit", accent: accents.main,
+            from: { top: r.top, left: r.left, width: r.width, height: r.height } });
+  }
+
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
+    router.replace("/login");
+  }
+
+  const name = username ? username.charAt(0).toUpperCase() + username.slice(1) : "";
+  const date = now.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+
+  return (
+    <div className="min-h-screen relative" style={{ background: "var(--bg)" }}>
+      <Backdrop />
+
+      <div className="relative max-w-3xl mx-auto px-5 pt-6 pb-16">
+        {/* top bar */}
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <MonsterLogo size={34} />
+            <span className="text-lg font-black uppercase tracking-[0.2em]"
+              style={{ color: "var(--text-primary)", textShadow: "0 0 8px var(--c-main), 0 0 22px var(--c-glow)" }}>
+              Monster <span style={{ color: "var(--c-hl)", textShadow: "0 0 8px var(--c-hl)" }}>App</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
+            <button onClick={toggle} title={THEME_META[theme].nextLabel}><ThemeIcon theme={theme} size={19} /></button>
+            <button onClick={logout} title="Salir"><LogOut size={18} /></button>
+          </div>
+        </header>
+
+        {/* greeting */}
+        <motion.div className="mt-12 mb-8" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: EASE }}>
+          <p className="text-sm capitalize" style={{ color: "var(--text-muted)" }}>{date}</p>
+          <h1 className="text-3xl md:text-4xl font-black mt-1" style={{ color: "var(--text-primary)" }}>
+            {greeting(now.getHours())}{name && <>, <span style={{ color: "var(--c-hl)" }}>{name}</span></>}
+          </h1>
+          <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>¿Qué abrimos hoy?</p>
+        </motion.div>
+
+        {/* Monster Fit */}
+        <motion.button ref={fitRef} onClick={openFit}
+          className="w-full text-left rounded-3xl p-6 md:p-8 relative overflow-hidden"
+          style={{
+            background: `linear-gradient(140deg, ${accents.main} 0%, ${accents.main}AA 35%, var(--surface) 100%)`,
+            border: `1px solid ${accents.light}66`,
+            boxShadow: `0 0 40px ${accents.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
+          }}
+          initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1, duration: 0.6, ease: EASE }}
+          whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
+          <motion.div className="absolute -right-6 -bottom-8 opacity-25"
+            animate={{ y: [0, -8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
+            <MonsterLogo size={190} />
+          </motion.div>
+          <div className="relative">
+            <MonsterLogo size={52} />
+            <h2 className="mt-4 text-3xl font-black uppercase tracking-[0.15em] text-white"
+              style={{ textShadow: "0 0 10px rgba(255,255,255,0.35)" }}>
+              Monster <span style={{ color: "var(--c-hl)" }}>Fit</span>
+            </h2>
+            <p className="text-sm text-white/80 mt-1">Salud, entrenos y comidas</p>
+            <div className="flex flex-wrap gap-1.5 mt-4">
+              {["Entrenos", "Sueño", "Pulso", "Cuerpo"].map(t => (
+                <span key={t} className="text-[11px] px-2.5 py-1 rounded-full text-white/90"
+                  style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.12)" }}>{t}</span>
+              ))}
+            </div>
+            {active && (
+              <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full"
+                style={{ background: "var(--c-hl)", color: "#111" }}>
+                <Dumbbell size={13} />
+                {active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}
+              </p>
+            )}
+            <span className="mt-6 flex items-center gap-1.5 text-sm font-bold text-white">
+              Entrar <ArrowRight size={16} />
+            </span>
+          </div>
+        </motion.button>
+
+        {/* coming soon */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          {SOON.map(({ title, tagline, Icon }, i) => (
+            <motion.button key={title} onClick={() => toast(`${title} llegará pronto`, { description: tagline })}
+              className="text-left rounded-3xl p-5 flex items-center gap-4"
+              style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}
+              initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 + i * 0.08, duration: 0.6, ease: EASE }}
+              whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+                style={{ background: "var(--surface-2)", color: "var(--c-light)" }}>
+                <Icon size={22} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{title}</p>
+                <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>{tagline}</p>
+              </div>
+              <span className="ml-auto flex items-center gap-1 text-[10px] uppercase tracking-wider shrink-0"
+                style={{ color: "var(--text-muted)" }}>
+                <Lock size={11} /> Pronto
+              </span>
+            </motion.button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -57,6 +57,30 @@
   --c-active-brd: rgba(139,0,87,0.30);
 }
 
+/* Red theme: black + red, fuchsia highlight */
+[data-theme="rojo"] {
+  --bg:           #070506;
+  --bg-nav:       #0B0708;
+  --surface:      #120C0D;
+  --surface-2:    #1D1214;
+  --border-col:   #33191D;
+  --border-glow:  #4A0A16;
+  --text-primary: #F7F1F2;
+  --text-muted:   #8A6A70;
+  --chart-grid:   #2A1518;
+  --chart-tick:   #8A6A70;
+  --tooltip-bg:   #1D1214;
+  --tooltip-text: #F7F1F2;
+  --c-main:       #D7092F;
+  --c-light:      #FF2D4F;
+  --c-hl:         #FF2E93;
+  --c-hl2:        #FFD600;
+  --c-scan:       rgba(215,9,47,0.12);
+  --c-glow:       rgba(215,9,47,0.28);
+  --c-active-bg:  rgba(215,9,47,0.12);
+  --c-active-brd: rgba(215,9,47,0.38);
+}
+
 /* Sakura theme — all pinks */
 [data-theme="sakura"] {
   --bg:           #FDF4F7;

@@ -1,12 +1,13 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 
-export type Theme = "dark" | "light" | "sakura";
+export type Theme = "dark" | "rojo" | "light" | "sakura";
 
-const CYCLE: Theme[] = ["dark", "light", "sakura"];
+export const CYCLE: Theme[] = ["dark", "rojo", "light", "sakura"];
 
 export const THEME_META: Record<Theme, { icon: string; label: string; nextLabel: string }> = {
-  dark:   { icon: "🌙", label: "Oscuro",  nextLabel: "Cambiar a claro"  },
+  dark:   { icon: "🌙", label: "Oscuro",  nextLabel: "Tema rojo"        },
+  rojo:   { icon: "🔥", label: "Rojo",    nextLabel: "Cambiar a claro"  },
   light:  { icon: "☀️",  label: "Claro",   nextLabel: "Tema Sakura"      },
   sakura: { icon: "🌸", label: "Sakura",  nextLabel: "Modo oscuro"      },
 };
@@ -19,6 +20,14 @@ export const ACCENTS: Record<Theme, { main: string; light: string; hl: string; h
     hl:    "#FFD600",
     hl2:   "#FF6B35",
     glow:  "rgba(139,0,87,0.25)",
+  },
+  // Black + red, with fuchsia as the highlight (the owner's favourite colours)
+  rojo: {
+    main:  "#D7092F",
+    light: "#FF2D4F",
+    hl:    "#FF2E93",
+    hl2:   "#FFD600",
+    glow:  "rgba(215,9,47,0.28)",
   },
   light: {
     main:  "#8B0057",

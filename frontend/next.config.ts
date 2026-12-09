@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Any device on the home LAN (phone, other PC) — the server's DHCP IP can change
-  allowedDevOrigins: ["192.168.1.*"],
+  // Dev server reachable from the home LAN and over Tailscale (100.x addresses and
+  // MagicDNS names like "pc.tailnet.ts.net")
+  allowedDevOrigins: ["192.168.1.*", "100.*.*.*", "*.ts.net"],
 };
 
 export default nextConfig;

@@ -9,7 +9,7 @@ Copy `.env.example` to `.env` and fill it in. Required:
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — OAuth client (Desktop app) from Google Cloud Console with the Google Health API enabled.
 - `MONSTERFIT_DB_PATH` — outside OneDrive.
 
-Optional: `GROQ_API_KEY` for the AI coach.
+Optional: `GROQ_API_KEY` for the AI coach (model in `GROQ_MODEL`), `ANTHROPIC_API_KEY` for meal photo analysis (Claude API, paid per use: roughly 2 cents per photo with Claude Opus 5.5).
 
 ## 2. Local (Windows)
 

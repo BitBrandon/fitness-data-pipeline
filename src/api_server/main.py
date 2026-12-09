@@ -17,6 +17,7 @@ from src.api_server.routes.ai import router as ai_router
 from src.api_server.routes.weight import router as weight_router
 from src.api_server.routes.workouts import router as workouts_router
 from src.api_server.routes.training import router as training_router
+from src.api_server.routes.nutrition import router as nutrition_router
 from src.api_server.routes.debug import router as debug_router
 from src.api_server.routes.health import router as health_router
 from src.storage.db import init_db
@@ -93,6 +94,7 @@ app.include_router(sleep_router)
 app.include_router(weight_router)
 app.include_router(workouts_router)
 app.include_router(training_router)
+app.include_router(nutrition_router)
 app.include_router(sync_router)
 app.include_router(ai_router)
 app.include_router(debug_router)

@@ -81,12 +81,19 @@ TABLES = {
          "weight", "reps", "duration_s", "distance_km"],
         ["user_id", "session_id", "ex_position", "set_index"],
     ),
+    # ── Meals ──
+    "food_log": (
+        ["user_id", "entry_id", "date", "meal", "name", "grams", "kcal", "protein_g", "carbs_g",
+         "fat_g", "source", "code", "logged_at"],
+        ["user_id", "entry_id"],
+    ),
 }
 
 _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
                  "workout", "exercise", "week", "summary_text", "source",
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
-                 "updated_at", "session_id", "title", "started_at", "ended_at", "set_type"}
+                 "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",
+                 "entry_id", "meal", "code", "logged_at"}
 
 
 def _create_sql(table, columns, key):

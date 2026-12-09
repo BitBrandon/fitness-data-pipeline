@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 
-export type SectionKey = "dashboard" | "sleep" | "activity" | "heart-rate" | "workouts" | "body";
+export type SectionKey = "dashboard" | "sleep" | "activity" | "heart-rate" | "workouts" | "meals" | "body";
 
 export type Section = {
   key: SectionKey;
@@ -17,6 +17,7 @@ export const ALL_SECTIONS: Section[] = [
   { key: "activity",   label: "Actividad", icon: "👟",  href: "/activity" },
   { key: "heart-rate", label: "Pulso",     icon: "❤️",  href: "/heart-rate" },
   { key: "workouts",   label: "Entrenos",  icon: "💪",  href: "/workouts" },
+  { key: "meals",      label: "Comidas",   icon: "🍽️",  href: "/meals" },
   { key: "body",       label: "Cuerpo",    icon: "⚖️",  href: "/body" },
 ];
 
@@ -25,13 +26,17 @@ export type Settings = {
   stepGoal: number;
   calGoal: number;
   sleepGoalH: number;
+  kcalIntakeGoal: number;     // calories eaten per day (calGoal is calories burned)
+  seenSections: SectionKey[]; // sections that existed last time: new ones start visible
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  visibleSections: ["dashboard", "sleep", "activity", "heart-rate", "workouts", "body"],
+  visibleSections: ["dashboard", "sleep", "activity", "heart-rate", "workouts", "meals", "body"],
   stepGoal: 8000,
   calGoal: 2000,
   sleepGoalH: 8,
+  kcalIntakeGoal: 2500,
+  seenSections: ALL_SECTIONS.map(s => s.key),
 };
 
 type SettingsCtx = {
@@ -59,7 +64,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("app_settings");
-      if (saved) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Settings>;
+        // Sections added after the user saved their settings start visible
+        const seen = parsed.seenSections ?? ["dashboard", "sleep", "activity", "heart-rate", "workouts", "body"];
+        const added = ALL_SECTIONS.map(s => s.key).filter(k => !seen.includes(k));
+        const visible = [...(parsed.visibleSections ?? DEFAULT_SETTINGS.visibleSections), ...added];
+        setSettings({ ...DEFAULT_SETTINGS, ...parsed, visibleSections: visible, seenSections: ALL_SECTIONS.map(s => s.key) });
+      }
     } catch {}
   }, []);
 

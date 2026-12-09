@@ -30,3 +30,4 @@ rsa==4.9.1
 six==1.17.0
 tzdata==2025.3
 urllib3==2.6.3
+anthropic==2.19.0

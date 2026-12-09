@@ -1,6 +1,6 @@
 // Lucide icons for sections and themes (replaces the old emojis).
 import {
-  Bug, Circle, Dumbbell, Flame, Flower2, Footprints, HeartPulse, LayoutDashboard, Moon, Scale, Sun,
+  Bug, Circle, Dumbbell, UtensilsCrossed, Flame, Flower2, Footprints, HeartPulse, LayoutDashboard, Moon, Scale, Sun,
   type LucideIcon,
 } from "lucide-react";
 import type { Theme } from "@/lib/theme";
@@ -11,6 +11,7 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   "/activity": Footprints,
   "/heart-rate": HeartPulse,
   "/workouts": Dumbbell,
+  "/meals": UtensilsCrossed,
   "/body": Scale,
   "/debug": Bug,
 };

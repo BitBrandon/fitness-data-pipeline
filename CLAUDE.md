@@ -19,6 +19,8 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 - `src/api/` — external clients: `google_fit_client.py` (Google Health v4, despite the legacy name), `llm_client.py` (Groq via the OpenAI SDK).
 - `src/etl/` — fetch → normalize → store. `sync_google_fit.py` (watch), `add_weight.py`.
 - `src/training/` — the app's own training log (replaces Hevy): `catalog.py` (Spanish exercise catalog with stable ids + old Hevy name map), `service.py` (validation; rebuilds the flat `workouts` table and derived tables after every change). API in `src/api_server/routes/training.py` (`/training/...`).
+- `src/nutrition/` — meal log: `service.py` (validation, day view, totals), `foods.py` (Open Food Facts: search-a-licious for text, v2 API for barcodes). `src/api/claude_vision.py` estimates foods from a meal photo (Claude API; only if `ANTHROPIC_API_KEY` is set). API in `routes/nutrition.py` (`/nutrition/...`).
+- Frontend: `/` is the **Monster App** home (module picker); Monster Fit lives under `/dashboard`, `/workouts`, `/meals`... The entry animation is a provider in the root layout.
 - `src/storage/db.py` — SQLite schema in the `TABLES` dict (columns + primary key); new columns are added automatically by `init_db()`. `repositories.py` keeps Sheets-era function names. `sheets_client.py` is legacy (only for `scripts/migrate_sheets_to_sqlite.py`).
 - `src/ai/wellness_agent.py` — builds a text summary of the user's last 7 days and asks the LLM.
 - `frontend/` — Next.js 16 (read `frontend/AGENTS.md`: this Next version has breaking changes). `lib/api.ts` calls the API on port 8001 of the same host the page was opened from.
@@ -26,7 +28,7 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 ## Rules
 
 - Every user-specific row carries `user_id` (= lowercase username).
-- Python computes the numbers; the AI only explains them and must not invent figures.
+- Python computes the numbers; the AI only explains them and must not invent figures. Exception: meal photos, where the AI *estimates* foods and grams — the app always shows the estimate for the user to review before saving.
 - Go through `src/storage` for all DB access.
 - Secrets only in `.env` (template: `.env.example`). The GitHub repo is **public**: never commit `.env`, tokens, `credentials.json`, the database or personal exports (`data/*.csv` is ignored).
 - The SQLite file must live outside OneDrive (syncing a live DB corrupts it).

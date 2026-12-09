@@ -1,0 +1,96 @@
+"""Meal log API: entries per day, daily totals, food search (Open Food Facts) and photo analysis."""
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel
+
+from src.api import claude_vision
+from src.api_server.deps import get_current_user
+from src.nutrition import foods, service
+from src.nutrition.service import MEALS, NutritionError
+from src.storage import nutrition as repo
+
+router = APIRouter(prefix="/nutrition", tags=["nutrition"])
+
+
+class EntryIn(BaseModel):
+    date: str
+    meal: str
+    name: str
+    grams: Optional[float] = None
+    kcal: float
+    protein_g: Optional[float] = None
+    carbs_g: Optional[float] = None
+    fat_g: Optional[float] = None
+    source: str = "manual"
+    code: Optional[str] = None
+
+
+@router.get("/config")
+def config(username: str = Depends(get_current_user)):
+    """What the app can offer: meals and whether photo analysis is set up."""
+    return {"meals": MEALS, "photo_analysis": claude_vision.available(), "today": service.today()}
+
+
+@router.get("/day")
+def get_day(date: Optional[str] = None, username: str = Depends(get_current_user)):
+    try:
+        return service.day(username, date or service.today())
+    except NutritionError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/summary")
+def get_summary(days: int = Query(30, ge=1, le=365), username: str = Depends(get_current_user)):
+    return service.summary(username, days)
+
+
+@router.put("/entries/{entry_id}")
+def save_entry(entry_id: str, body: EntryIn, username: str = Depends(get_current_user)):
+    try:
+        return {"entry_id": service.save_entry(username, {**body.model_dump(), "entry_id": entry_id})}
+    except NutritionError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/entries/{entry_id}")
+def delete_entry(entry_id: str, username: str = Depends(get_current_user)):
+    if not repo.delete_entry(username, entry_id):
+        raise HTTPException(status_code=404, detail="No encontrado.")
+    return {"deleted": entry_id}
+
+
+@router.get("/foods")
+def search_foods(q: str = Query(..., min_length=2, max_length=80), username: str = Depends(get_current_user)):
+    try:
+        return foods.search(q)
+    except foods.FoodsUnavailable:
+        raise HTTPException(status_code=502, detail="Open Food Facts no responde ahora mismo.")
+
+
+@router.get("/foods/barcode/{code}")
+def food_by_barcode(code: str, username: str = Depends(get_current_user)):
+    if not code.isdigit() or not 6 <= len(code) <= 14:
+        raise HTTPException(status_code=400, detail="Código de barras no válido.")
+    try:
+        product = foods.by_barcode(code)
+    except foods.FoodsUnavailable:
+        raise HTTPException(status_code=502, detail="Open Food Facts no responde ahora mismo.")
+    if product is None:
+        raise HTTPException(status_code=404, detail="Ese producto no está en Open Food Facts.")
+    return product
+
+
+@router.post("/analyze")
+async def analyze_photo(photo: UploadFile = File(...), hint: str = Form(""),
+                        username: str = Depends(get_current_user)):
+    """Estimate the foods in a meal photo. Nothing is saved: the app shows the result to review."""
+    if not claude_vision.available():
+        raise HTTPException(status_code=503, detail="El análisis de fotos necesita la clave de Claude (ANTHROPIC_API_KEY).")
+    image = await photo.read(claude_vision.MAX_BYTES + 1)
+    try:
+        estimate = claude_vision.analyze_meal_photo(image, photo.content_type or "", hint)
+    except claude_vision.VisionError as e:
+        raise HTTPException(status_code=400 if "Formato" in str(e) or "pesa" in str(e) else 502, detail=str(e))
+    return estimate.model_dump()

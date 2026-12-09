@@ -35,6 +35,12 @@ Monster Fit becomes one module of a bigger personal app, **Monster App**: a home
 
 Current priority: (1) the Monster App home screen and the entry animation into Monster Fit, (2) a visual redesign of Monster Fit, (3) meals with photo + AI.
 
+Progress (2026-12-09):
+- [x] Monster App home at `/` with the card-expands-to-screen entry animation (`components/launcher/ModuleTransition.tsx`); "Rojo" theme; Lucide icons; toasts.
+- [x] Meals v1 (`/meals`): log per meal (desayuno, comida, merienda, cena, picoteo), product search and barcodes via Open Food Facts, manual entry, daily goal ring and macros, 30-day calories vs weight chart.
+- [ ] Meal photo analysis: done in code (`src/api/claude_vision.py`, Claude Opus 5.5 vision + structured output) but off until `ANTHROPIC_API_KEY` is set.
+- [ ] Next: more Monster Fit redesign (other pages), meals in the AI coach summary, Monster Finanzas.
+
 
 1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.
    - [x] Phase 1 — backend: tables, catalog, `/training` API, Hevy history migrated (91 sessions after removing 45 duplicates).

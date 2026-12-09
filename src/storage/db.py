@@ -57,10 +57,35 @@ TABLES = {
         ["user_id", "date", "summary_text"],
         ["user_id", "date"],
     ),
+    # ── Training log (source of truth for workouts; `workouts` above is rebuilt from it) ──
+    "exercises_custom": (
+        ["user_id", "exercise_id", "name", "muscle", "equipment", "kind"],
+        ["user_id", "exercise_id"],
+    ),
+    "routines": (
+        ["user_id", "routine_id", "name", "notes", "position", "updated_at"],
+        ["user_id", "routine_id"],
+    ),
+    "routine_sets": (
+        ["user_id", "routine_id", "ex_position", "set_index", "exercise_id",
+         "reps", "weight", "duration_s", "distance_km", "rest_s"],
+        ["user_id", "routine_id", "ex_position", "set_index"],
+    ),
+    "workout_sessions": (
+        ["user_id", "session_id", "title", "routine_id", "started_at", "ended_at", "notes", "source"],
+        ["user_id", "session_id"],
+    ),
+    "workout_sets": (
+        ["user_id", "session_id", "ex_position", "set_index", "exercise_id", "set_type",
+         "weight", "reps", "duration_s", "distance_km"],
+        ["user_id", "session_id", "ex_position", "set_index"],
+    ),
 }
 
 _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
-                 "workout", "exercise", "week", "summary_text", "source"}
+                 "workout", "exercise", "week", "summary_text", "source",
+                 "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
+                 "updated_at", "session_id", "title", "started_at", "ended_at", "set_type"}
 
 
 def _create_sql(table, columns, key):

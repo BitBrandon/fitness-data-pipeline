@@ -27,8 +27,12 @@ A personal coach that reads your data and answers: how did training go this week
 
 ## Roadmap
 
-1. **Move to the home server** — build and test the Docker setup, Tailscale access, nightly DB backups (homelab plan, phase 5).
-2. **Hevy webhook in production** — public URL via Tailscale Funnel / Cloudflare Tunnel.
+1. **Own training log (replaces Hevy)** — decided 2026-12-09. Like Hevy, inside Monster Fit: start an empty workout (timer running, add exercises and sets on the fly) or start from a routine (template); "last time" values per exercise; rest timer; set types weight×reps, reps, time, cardio; Spanish exercise catalog + custom exercises; in-progress workout kept on the phone so a lost connection loses nothing.
+   - [x] Phase 1 — backend: tables, catalog, `/training` API, Hevy history migrated (91 sessions after removing 45 duplicates).
+   - [ ] Phase 2 — "Entrenar" screen (mobile first).
+   - [ ] Phase 3 — routines editor; start a workout from a routine.
+   - [ ] Phase 4 — remove Hevy (sync, webhook, settings field, env vars, docs).
+2. **Move to the home server** — build and test the Docker setup, Tailscale access, nightly DB backups (homelab plan, phase 5).
 3. **Better analysis** — weekly weight trend, training consistency, recovery signals (sleep + resting HR + HRV) as structured metrics before the AI call; store AI outputs.
 4. **Push instead of polling** — Google Health API subscriptions (notifications) instead of syncing every 15 min.
 5. **Schema migrations** — consider SQLModel + Alembic if the schema keeps growing.

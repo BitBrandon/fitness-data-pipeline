@@ -17,6 +17,7 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 - `src/api_server/` — FastAPI app (`main.py`), JWT auth, one router per data type, `/webhooks/hevy`, `/debug/*` (diagnostics for the logged-in user).
 - `src/api/` — external clients: `google_fit_client.py` (Google Health v4, despite the legacy name), `hevy_client.py`, `llm_client.py` (Groq via the OpenAI SDK).
 - `src/etl/` — fetch → normalize → store. `sync_google_fit.py` (watch), `hevy_api_sync.py` (Hevy API), `sync_hevy.py` (legacy CSV pipeline + shared upload helpers).
+- `src/training/` — the app's own training log (replaces Hevy): `catalog.py` (Spanish exercise catalog with stable ids + old Hevy name map), `service.py` (validation; rebuilds the flat `workouts` table and derived tables after every change). API in `src/api_server/routes/training.py` (`/training/...`).
 - `src/storage/db.py` — SQLite schema in the `TABLES` dict (columns + primary key); new columns are added automatically by `init_db()`. `repositories.py` keeps Sheets-era function names. `sheets_client.py` is legacy (only for `scripts/migrate_sheets_to_sqlite.py`).
 - `src/ai/wellness_agent.py` — builds a text summary of the user's last 7 days and asks the LLM.
 - `frontend/` — Next.js 16 (read `frontend/AGENTS.md`: this Next version has breaking changes). `lib/api.ts` calls the API on port 8001 of the same host the page was opened from.
@@ -34,7 +35,8 @@ The owner writes in Spanish; UI text and user-facing messages are in Spanish, co
 ## Gotchas
 
 - Google Health API: Fitbit keeps refining recent days (sleep, resting HR), so each sync re-fetches the last 3 days and upserts.
-- Hevy API needs Hevy Pro; `HEVY_SYNC_ENABLED=false` by default. The webhook works independently.
+- **Workouts: sessions + sets are the source of truth** (`workout_sessions`, `workout_sets`). The flat `workouts` table and `exercise_summary`/`prs`/`weekly_volume` are regenerated from them by `service.rebuild_workout_tables()`: never write to them directly.
+- Hevy is being removed (decided 2026-12-09). History was migrated once with `scripts/migrate_hevy_history.py` (it held every workout twice: CSV in English/local time + API in Spanish/UTC). Keep `HEVY_SYNC_ENABLED=false`: re-enabling it would re-add duplicates.
 - Hevy dates are stored as `"%d %b %Y, %H:%M"` (CSV format) — `training_analysis.py` parses that format.
 - The legacy Fitbit Web API and Google Fit REST API are dead/deprecated: don't use them.
 

@@ -285,8 +285,9 @@ function ItemSheet({ value, data, onClose, onSaved }: {
   const [spend, setSpend] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [account, setAccount] = useState("");
+  const [accountsLoaded, setAccountsLoaded] = useState(false);
   useEffect(() => {
-    financeApi.setup().then(s => { const a = s.accounts.filter(x => !x.archived); setAccounts(a); setAccount(a[0]?.account_id ?? ""); }).catch(() => {});
+    financeApi.setup().then(s => { const a = s.accounts.filter(x => !x.archived); setAccounts(a); setAccount(a[0]?.account_id ?? ""); }).catch(() => {}).finally(() => setAccountsLoaded(true));
   }, []);
   const [code, setCode] = useState(value.code ?? null);
   const [saving, setSaving] = useState(false);
@@ -375,6 +376,11 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         <Field label="Mínimo (avisa al bajar)"><input value={f.min} onChange={set("min")} inputMode="decimal" placeholder="—" className={inputClass} style={inputStyle} /></Field>
       </div>
       <Field label={`Precio por ${unitWord} (€)`}><input value={f.price} onChange={set("price")} inputMode="decimal" placeholder="1,25" className={inputClass} style={inputStyle} /></Field>
+      {isNew && accountsLoaded && accounts.length === 0 && n(f.price) != null && (
+        <p className="text-xs rounded-xl p-3" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>
+          Para apuntar el gasto en Finanzas, crea primero una cuenta allí (por ejemplo «Efectivo» o tu banco).
+        </p>
+      )}
       {isNew && accounts.length > 0 && n(f.price) != null && (n(f.quantity) ?? 0) > 0 && (
         <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
           <label className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>

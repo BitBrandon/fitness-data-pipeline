@@ -87,6 +87,11 @@ TABLES = {
          "fat_g", "source", "code", "logged_at"],
         ["user_id", "entry_id"],
     ),
+    # Saved dishes ("mi arroz con huevo y soja"): one portion with its calories and macros
+    "my_foods": (
+        ["user_id", "food_id", "name", "grams", "kcal", "protein_g", "carbs_g", "fat_g", "code", "uses", "last_used"],
+        ["user_id", "food_id"],
+    ),
     # ── Finanzas: everything belongs to a household shared by its members ──
     "fin_members": (
         ["username", "household_id"],
@@ -129,7 +134,7 @@ _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_
                  "entry_id", "meal", "code", "logged_at",
                  "household_id", "account_id", "owner", "category_id", "icon", "movement_id",
                  "concept", "paid_by", "note", "import_hash", "created_at", "sub_id", "period",
-                 "next_date", "goal_id", "deadline", "item_id", "category", "unit", "last_bought"}
+                 "next_date", "goal_id", "deadline", "item_id", "category", "unit", "last_bought", "food_id", "last_used"}
 
 
 def _create_sql(table, columns, key):

@@ -27,6 +27,29 @@ class EntryIn(BaseModel):
     code: Optional[str] = None
 
 
+class MyFoodIn(BaseModel):
+    name: str
+    grams: Optional[float] = None
+    kcal: float
+    protein_g: Optional[float] = None
+    carbs_g: Optional[float] = None
+    fat_g: Optional[float] = None
+    code: Optional[str] = None
+
+
+class LogIn(BaseModel):
+    date: str
+    meal: str
+    multiplier: float = 1
+
+
+def _run(fn, *args):
+    try:
+        return fn(*args)
+    except NutritionError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.get("/config")
 def config(username: str = Depends(get_current_user)):
     """What the app can offer: meals and whether photo analysis is set up."""
@@ -99,3 +122,42 @@ async def analyze_photo(photo: UploadFile = File(...), hint: str = Form(""),
     except claude_vision.VisionError as e:
         raise HTTPException(status_code=400 if "Formato" in str(e) or "pesa" in str(e) else 502, detail=str(e))
     return estimate.model_dump()
+
+
+# ── Saved dishes, recents, repeat ─────────────────────────────────────────────
+
+@router.get("/recent")
+def recent(username: str = Depends(get_current_user)):
+    return service.recent(username)
+
+
+@router.get("/my-foods")
+def my_foods(username: str = Depends(get_current_user)):
+    return service.my_foods(username)
+
+
+@router.put("/my-foods/{food_id}")
+def save_my_food(food_id: str, body: MyFoodIn, username: str = Depends(get_current_user)):
+    return {"food_id": _run(service.save_my_food, username, {**body.model_dump(), "food_id": food_id})}
+
+
+@router.delete("/my-foods/{food_id}")
+def delete_my_food(food_id: str, username: str = Depends(get_current_user)):
+    if not repo.delete_my_food(username, food_id):
+        raise HTTPException(status_code=404, detail="No encontrado.")
+    return {"deleted": food_id}
+
+
+@router.post("/my-foods/{food_id}/log")
+def log_my_food(food_id: str, body: LogIn, username: str = Depends(get_current_user)):
+    return {"entry_id": _run(service.log_my_food, username, food_id, body.date, body.meal, body.multiplier)}
+
+
+@router.post("/entries/{entry_id}/repeat")
+def repeat_entry(entry_id: str, body: LogIn, username: str = Depends(get_current_user)):
+    return {"entry_id": _run(service.repeat_entry, username, entry_id, body.date, body.meal, body.multiplier)}
+
+
+@router.get("/weekly")
+def weekly(username: str = Depends(get_current_user)):
+    return service.weekly(username)

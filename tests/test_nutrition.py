@@ -131,3 +131,76 @@ class ApiTest(TempDbTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MyFoodsTest(TempDbTest):
+    def test_saved_dish_logs_scaled_and_counts_uses(self):
+        fid = service.save_my_food(USER, {"name": "Mi arroz con huevo y soja", "grams": 350, "kcal": 640, "protein_g": 30})
+        self.assertEqual(service.save_my_food(USER, {"name": "mi arroz CON huevo y soja", "kcal": 600}), fid)  # same name: updates
+        self.assertEqual(len(service.my_foods(USER)), 1)
+        service.log_my_food(USER, fid, "2026-12-10", "desayuno")
+        service.log_my_food(USER, fid, "2026-12-10", "cena", 1.5)
+        day = service.day(USER, "2026-12-10")
+        [one] = day["meals"]["desayuno"]
+        [more] = day["meals"]["cena"]
+        self.assertEqual((one["name"], one["kcal"]), ("mi arroz CON huevo y soja", 600))  # the last save renames it
+        self.assertEqual((more["name"], more["kcal"]), ("mi arroz CON huevo y soja × 1,5", 900))
+        self.assertEqual(service.my_foods(USER)[0]["uses"], 2)
+        with self.assertRaises(NutritionError):
+            service.log_my_food(USER, fid, "2026-12-10", "cena", 0)
+        with self.assertRaises(NutritionError):
+            service.log_my_food(USER, "nope", "2026-12-10", "cena")
+
+    def test_recent_groups_and_repeat_scales_the_count(self):
+        today = service.today()
+        service.save_entry(USER, entry("e_00000001", date=today, name="Huevo frito × 2", kcal=196, source="manual"))
+        service.save_entry(USER, entry("e_00000002", date=today, name="Huevo frito × 2", kcal=196, source="manual", meal="cena"))
+        service.save_entry(USER, entry("e_00000003", date=today, name="Yogur", kcal=61, source="manual"))
+        service.save_entry(USER, entry("e_00000004", date=today, name="Ensalada", kcal=180, source="despensa"))
+        recent = service.recent(USER)
+        self.assertEqual({r["name"]: r["times"] for r in recent}, {"Huevo frito × 2": 2, "Yogur": 1})  # pantry left out
+        egg = next(r for r in recent if r["name"].startswith("Huevo"))
+        service.repeat_entry(USER, egg["entry_id"], today, "cena", 1.5)
+        names = {e["name"]: e["kcal"] for e in service.day(USER, today)["meals"]["cena"]}
+        self.assertEqual(names["Huevo frito × 3"], 294)
+        service.save_my_food(USER, {"name": "yogur", "kcal": 61})
+        self.assertTrue(next(r for r in service.recent(USER) if r["name"] == "Yogur")["saved"])
+
+    def test_weekly_averages_only_logged_days_and_weight(self):
+        from datetime import date, timedelta
+        t = date.fromisoformat(service.today())
+        day = lambda n: (t - timedelta(days=n)).isoformat()
+        service.save_entry(USER, entry("e_00000001", date=day(0), kcal=2000, protein_g=100))
+        service.save_entry(USER, entry("e_00000002", date=day(1), kcal=2400, protein_g=140))
+        service.save_entry(USER, entry("e_00000003", date=day(1), kcal=100, protein_g=0))
+        service.save_entry(USER, entry("e_00000004", date=day(9), kcal=1800, protein_g=90))  # previous week
+        db.write_rows("body_weight", [{"user_id": USER, "date": day(8), "weight": 80.0},
+                                      {"user_id": USER, "date": day(0), "weight": 79.2}])
+        w = service.weekly(USER)
+        self.assertEqual(len(w["days"]), 7)
+        self.assertEqual(w["days"][-1]["kcal"], 2000)
+        self.assertIsNone(w["days"][0]["kcal"])  # not logged ≠ 0
+        self.assertEqual((w["this_week"]["days_logged"], w["this_week"]["avg_kcal"], w["this_week"]["avg_protein_g"]), (2, 2250, 120.0))
+        self.assertEqual((w["prev_week"]["days_logged"], w["prev_week"]["avg_kcal"]), (1, 1800))
+        self.assertEqual((w["weight"]["latest"], w["weight"]["change_vs_week_ago"]), (79.2, -0.8))
+        self.assertIsNone(service.weekly("luis")["this_week"]["avg_kcal"])
+
+
+class MyFoodsApiTest(TempDbTest):
+    def test_round_trip(self):
+        app.dependency_overrides[get_current_user] = lambda: USER
+        try:
+            c = TestClient(app)
+            self.assertEqual(c.put("/nutrition/my-foods/mf_test0001", json={"name": "Mi plato", "kcal": 500, "grams": 300}).status_code, 200)
+            self.assertEqual(c.put("/nutrition/my-foods/mf_test0002", json={"name": " ", "kcal": 5}).status_code, 400)
+            r = c.post("/nutrition/my-foods/mf_test0001/log", json={"date": "2026-12-10", "meal": "comida", "multiplier": 2})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(c.get("/nutrition/day?date=2026-12-10").json()["totals"]["kcal"], 1000)
+            entry_id = c.get("/nutrition/recent").json()[0]["entry_id"]
+            self.assertEqual(c.post(f"/nutrition/entries/{entry_id}/repeat", json={"date": "2026-12-10", "meal": "cena"}).status_code, 200)
+            self.assertEqual(c.post("/nutrition/entries/nope/repeat", json={"date": "2026-12-10", "meal": "cena"}).status_code, 400)
+            self.assertIn("this_week", c.get("/nutrition/weekly").json())
+            self.assertEqual(c.delete("/nutrition/my-foods/mf_test0001").status_code, 200)
+            self.assertEqual(c.delete("/nutrition/my-foods/mf_test0001").status_code, 404)
+        finally:
+            app.dependency_overrides.clear()

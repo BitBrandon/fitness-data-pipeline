@@ -3,7 +3,7 @@
 // last 30 days of calories next to body weight.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, Sparkles, Trash2, Warehouse } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Sparkles, Star, Trash2, Warehouse } from "lucide-react";
 import { toast } from "sonner";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import AppShell from "@/components/AppShell";
@@ -12,7 +12,8 @@ import AddFoodSheet from "@/components/meals/AddFoodSheet";
 import { api, WeightRow } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
-import { DayLog, DayTotal, Meal, MEAL_LABEL, NutritionConfig, localDate, mealForNow, nutritionApi } from "@/lib/nutrition";
+import { DayLog, DayTotal, FoodEntry, Meal, MEAL_LABEL, NutritionConfig, Weekly, localDate, mealForNow, nutritionApi } from "@/lib/nutrition";
+import { newId } from "@/lib/training";
 
 const MEALS: Meal[] = ["desayuno", "comida", "merienda", "cena", "picoteo"];
 
@@ -53,6 +54,7 @@ export default function MealsPage() {
   const [date, setDate] = useState(localDate());
   const [log, setLog] = useState<DayLog | null>(null);
   const [summary, setSummary] = useState<DayTotal[]>([]);
+  const [weekly, setWeekly] = useState<Weekly | null>(null);
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [adding, setAdding] = useState<Meal | null>(null);
   const [editingGoal, setEditingGoal] = useState(false);
@@ -69,7 +71,15 @@ export default function MealsPage() {
 
   const loadSummary = useCallback(() => {
     nutritionApi.summary(30).then(setSummary).catch(() => {});
+    nutritionApi.weekly().then(setWeekly).catch(() => {});
   }, []);
+
+  async function saveAsMine(e: FoodEntry) {
+    try {
+      await nutritionApi.saveMyFood(newId("mf_"), { name: e.name, grams: e.grams, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, code: e.code });
+      toast.success(`«${e.name}» guardado en Míos`, { description: "Lo encontrarás en Añadir → Míos." });
+    } catch { toast.error("No se pudo guardar", { description: "¿Hay conexión?" }); }
+  }
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.replace("/login"); return; }
@@ -183,6 +193,7 @@ export default function MealsPage() {
                     </p>
                   </div>
                   <span className="text-sm font-black tabular-nums" style={{ color: "var(--text-primary)" }}>{Math.round(e.kcal)}</span>
+                  <button onClick={() => saveAsMine(e)} aria-label="Guardar en Míos" title="Guardar en Míos" style={{ color: "var(--text-muted)" }}><Star size={15} /></button>
                   {confirmDel === e.entry_id ? (
                     <button onClick={() => remove(e.entry_id, e.name)} className="text-[11px] font-bold px-2 py-1 rounded-lg" style={{ background: accents.hl2, color: "#fff" }}>Quitar</button>
                   ) : (
@@ -193,6 +204,9 @@ export default function MealsPage() {
             </section>
           );
         })}
+
+        {/* this week */}
+        {weekly && weekly.this_week.days_logged > 0 && <WeekCard weekly={weekly} goal={goal} today={today} card={card} />}
 
         {/* 30 days: calories vs weight */}
         <div className="rounded-2xl lift p-4 space-y-2" style={card}>
@@ -233,5 +247,59 @@ export default function MealsPage() {
           onClose={() => setAdding(null)} onSaved={() => { loadDay(date); loadSummary(); }} />
       )}
     </AppShell>
+  );
+}
+
+const WEEKDAY = ["D", "L", "M", "X", "J", "V", "S"];
+
+/** Last 7 days: one bar per day against the goal, averages over the days that were logged, vs the week before, weight. */
+function WeekCard({ weekly, goal, today, card }: { weekly: Weekly; goal: number; today: string; card: React.CSSProperties }) {
+  const { accents } = useTheme();
+  const w = weekly.this_week, prev = weekly.prev_week;
+  const top = Math.max(goal * 1.25, ...weekly.days.map(d => d.kcal ?? 0));
+  const diff = w.avg_kcal != null && prev.avg_kcal != null ? w.avg_kcal - prev.avg_kcal : null;
+  const vsGoal = w.avg_kcal != null ? w.avg_kcal - goal : null;
+  const change = weekly.weight.change_vs_week_ago;
+  const stat = (label: string, value: string, sub?: string, color?: string) => (
+    <div className="rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
+      <p className="text-[9px] uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>{label}</p>
+      <p className="text-lg font-black tabular-nums leading-tight" style={{ color: color ?? "var(--text-primary)" }}>{value}</p>
+      {sub && <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>{sub}</p>}
+    </div>
+  );
+  return (
+    <div className="rounded-2xl p-4 space-y-3 lift" style={card}>
+      <div className="flex items-end justify-between">
+        <p className="text-[9px] uppercase tracking-[0.25em] font-semibold" style={{ color: "var(--text-muted)" }}>Esta semana</p>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>{w.days_logged} de 7 días apuntados</p>
+      </div>
+      <div className="relative flex items-end gap-1.5 h-28">
+        <div className="absolute left-0 right-0 border-t border-dashed" style={{ bottom: `${(goal / top) * 100}%`, borderColor: accents.hl }} />
+        {weekly.days.map(d => {
+          const dow = new Date(`${d.date}T12:00:00`).getDay();
+          const pct = d.kcal != null ? Math.max(4, (d.kcal / top) * 100) : 0;
+          return (
+            <div key={d.date} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
+              <div className="w-full rounded-t-md transition-all"
+                style={{ height: d.kcal != null ? `${pct}%` : "4px", background: d.kcal == null ? "var(--surface-2)" : d.kcal > goal ? "#FF3B30" : accents.main,
+                         opacity: d.kcal == null ? 1 : d.date === today ? 1 : 0.8 }}
+                title={d.kcal != null ? `${Math.round(d.kcal)} kcal` : "Sin apuntar"} />
+              <span className="text-[10px] font-bold" style={{ color: d.date === today ? accents.hl : "var(--text-muted)" }}>{WEEKDAY[dow]}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {stat("Media diaria", w.avg_kcal != null ? `${w.avg_kcal} kcal` : "—",
+          vsGoal != null ? `${vsGoal > 0 ? "+" : ""}${Math.round(vsGoal)} frente al objetivo` : undefined, vsGoal != null && vsGoal > 0 ? "#FF3B30" : "#00C950")}
+        {stat("Proteína media", w.avg_protein_g != null ? `${Math.round(w.avg_protein_g)} g` : "—",
+          w.avg_carbs_g != null ? `H ${Math.round(w.avg_carbs_g)} · G ${Math.round(w.avg_fat_g ?? 0)}` : undefined)}
+        {stat("Frente a la semana pasada", diff != null ? `${diff > 0 ? "+" : ""}${Math.round(diff)} kcal` : "—",
+          prev.avg_kcal != null ? `antes: ${prev.avg_kcal} kcal/día` : "no hay datos de la anterior")}
+        {stat("Peso", change != null ? `${change > 0 ? "+" : ""}${String(change).replace(".", ",")} kg` : weekly.weight.latest != null ? `${String(weekly.weight.latest).replace(".", ",")} kg` : "—",
+          change != null ? "en 7 días" : "sin dato de hace una semana")}
+      </div>
+      <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>La media cuenta solo los días que has apuntado: un día vacío es «sin apuntar», no ayuno.</p>
+    </div>
   );
 }

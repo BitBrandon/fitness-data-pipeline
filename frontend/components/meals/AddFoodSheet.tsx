@@ -2,16 +2,17 @@
 // Add food to a meal: search a product (Open Food Facts), analyse a photo (Claude) or type it in.
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, Loader2, Minus, PencilLine, Plus, Search, Sparkles, Warehouse, X } from "lucide-react";
+import { Camera, Loader2, Minus, PencilLine, Plus, Search, Sparkles, Star, Trash2, Warehouse, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
 import {
-  EntryPayload, Meal, MEAL_LABEL, PhotoItem, Product, nutritionApi, scale, shrinkPhoto,
+  EntryPayload, Meal, MEAL_LABEL, MyFood, PhotoItem, Product, RecentFood, nutritionApi, scale, shrinkPhoto,
 } from "@/lib/nutrition";
 import { PantryItem, pantryApi, qty } from "@/lib/pantry";
+import ScanButton from "./ScanButton";
 
-type Tab = "buscar" | "despensa" | "foto" | "manual";
+type Tab = "buscar" | "mios" | "despensa" | "foto" | "manual";
 const MEALS: Meal[] = ["desayuno", "comida", "merienda", "cena", "picoteo"];
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
@@ -59,11 +60,11 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
-            {([["buscar", "Buscar", Search], ["despensa", "Casa", Warehouse], ["foto", "Foto", Camera], ["manual", "A mano", PencilLine]] as const).map(([k, label, Icon]) => (
-              <button key={k} onClick={() => setTab(k)} className="py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5"
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
+            {([["buscar", "Buscar", Search], ["mios", "Míos", Star], ["despensa", "Casa", Warehouse], ["foto", "Foto", Camera], ["manual", "A mano", PencilLine]] as const).map(([k, label, Icon]) => (
+              <button key={k} onClick={() => setTab(k)} className="py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center gap-0.5"
                 style={tab === k ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>
-                <Icon size={14} /> {label}
+                <Icon size={15} /> {label}
               </button>
             ))}
           </div>
@@ -75,11 +76,18 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
               ...base, name: (p.brand ? `${p.name} (${p.brand})` : p.name) + (count ? ` × ${count}` : ""),
               grams, ...scale(p, grams), source: p.generic ? "manual" : "off", code: p.code,
             }])} />}
+          {tab === "mios" && <MineTab date={date} meal={meal} inputStyle={inputStyle} onDone={() => { onSaved(); onClose(); }} />}
           {tab === "despensa" && <PantryTab date={date} meal={meal} onDone={() => { onSaved(); onClose(); }} />}
           {tab === "foto" && <PhotoTab enabled={photoEnabled} inputStyle={inputStyle} saving={saving}
             onAdd={items => save(items.map(i => ({ ...base, name: i.name, grams: i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, source: "ia" as const })))} />}
           {tab === "manual" && <ManualTab inputStyle={inputStyle} saving={saving}
-            onAdd={e => save([{ ...base, ...e, source: "manual" }])} />}
+            onAdd={async (e, saveAsMine) => {
+              if (saveAsMine) {
+                try { await nutritionApi.saveMyFood(newId("mf_"), { ...e, code: null }); toast.success(`«${e.name}» guardado en Míos`); }
+                catch { toast.error("No se pudo guardar en Míos"); }
+              }
+              await save([{ ...base, ...e, source: "manual" }]);
+            }} />}
         </div>
       </motion.div>
     </div>
@@ -184,8 +192,11 @@ function SearchTab({ inputStyle, saving, onAdd }: {
 
   return (
     <div className="p-4 space-y-3">
-      <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Huevo frito, arroz, yogur, código de barras…"
-        className="w-full rounded-xl px-3 py-2.5 text-base outline-none" style={inputStyle} />
+      <div className="flex gap-2">
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Huevo frito, arroz, yogur, código de barras…"
+          className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-base outline-none" style={inputStyle} />
+        <ScanButton onCode={setQ} className="px-3 rounded-xl flex items-center justify-center" style={{ background: accents.main, color: "#fff" }} />
+      </div>
       {loading && <p className="text-xs flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}><Loader2 size={13} className="animate-spin" /> Buscando…</p>}
       {error && <p className="text-xs" style={{ color: accents.hl2 }}>{error}</p>}
       {results?.length === 0 && !loading && !error && (
@@ -341,10 +352,11 @@ function PhotoTab({ enabled, inputStyle, saving, onAdd }: {
 // ── Manual ────────────────────────────────────────────────────────────────────
 function ManualTab({ inputStyle, saving, onAdd }: {
   inputStyle: React.CSSProperties; saving: boolean;
-  onAdd: (e: { name: string; grams: number | null; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null }) => void;
+  onAdd: (e: { name: string; grams: number | null; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null }, saveAsMine: boolean) => void;
 }) {
   const { accents } = useTheme();
   const [f, setF] = useState({ name: "", grams: "", kcal: "", protein: "", carbs: "", fat: "" });
+  const [mine, setMine] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF(v => ({ ...v, [k]: e.target.value }));
   const kcal = num(f.kcal);
   const box = (k: keyof typeof f, label: string, mode: "text" | "decimal" = "decimal") => (
@@ -358,8 +370,11 @@ function ManualTab({ inputStyle, saving, onAdd }: {
       {box("name", "Alimento", "text")}
       <div className="grid grid-cols-2 gap-2">{box("grams", "Gramos (opcional)")}{box("kcal", "Calorías")}</div>
       <div className="grid grid-cols-3 gap-2">{box("protein", "Proteína g")}{box("carbs", "Hidratos g")}{box("fat", "Grasa g")}</div>
+      <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text-primary)" }}>
+        <input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /> Guardarlo en «Míos» para repetirlo con un toque
+      </label>
       <button disabled={!f.name.trim() || kcal == null || saving}
-        onClick={() => onAdd({ name: f.name.trim(), grams: num(f.grams), kcal: kcal!, protein_g: num(f.protein), carbs_g: num(f.carbs), fat_g: num(f.fat) })}
+        onClick={() => onAdd({ name: f.name.trim(), grams: num(f.grams), kcal: kcal!, protein_g: num(f.protein), carbs_g: num(f.carbs), fat_g: num(f.fat) }, mine)}
         className="w-full py-3 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>
         {saving ? "Guardando…" : "Añadir"}
       </button>
@@ -454,6 +469,138 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
             {i.kcal_per_unit != null ? `${Math.round(i.kcal_per_unit)} kcal/${i.unit === "ud" ? "ud" : i.unit}` : "sin kcal"}
           </span>
         </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Mine: saved dishes + what was eaten lately ────────────────────────────────
+type Pick = { kind: "saved"; food: MyFood } | { kind: "recent"; food: RecentFood };
+
+function MineTab({ date, meal, inputStyle, onDone }: { date: string; meal: Meal; inputStyle: React.CSSProperties; onDone: () => void }) {
+  const { accents } = useTheme();
+  const [saved, setSaved] = useState<MyFood[] | null>(null);
+  const [recent, setRecent] = useState<RecentFood[] | null>(null);
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [portions, setPortions] = useState(1);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    nutritionApi.myFoods().then(setSaved).catch(() => setSaved([]));
+    nutritionApi.recent().then(setRecent).catch(() => setRecent([]));
+  };
+  useEffect(load, []);
+
+  if (!saved || !recent) return <p className="p-4 text-xs flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}><Loader2 size={13} className="animate-spin" /> Cargando…</p>;
+
+  async function star(r: RecentFood) {
+    try {
+      await nutritionApi.saveMyFood(newId("mf_"), { name: r.name, grams: r.grams, kcal: r.kcal, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g, code: r.code });
+      toast.success(`«${r.name}» guardado en Míos`);
+      load();
+    } catch { toast.error("No se pudo guardar"); }
+  }
+
+  async function unsave(f: MyFood) {
+    try { await nutritionApi.deleteMyFood(f.food_id); toast.success(`«${f.name}» quitado de Míos`, { description: "Sigue en Recientes si lo has apuntado hace poco." }); load(); }
+    catch { toast.error("No se pudo quitar"); }
+  }
+
+  async function add() {
+    if (!pick) return;
+    setBusy(true);
+    try {
+      if (pick.kind === "saved") await nutritionApi.logMyFood(pick.food.food_id, date, meal, portions);
+      else await nutritionApi.repeatEntry(pick.food.entry_id, date, meal, portions);
+      toast.success(`${pick.food.name} apuntado`);
+      onDone();
+    } catch (e) {
+      toast.error(e instanceof ValidationError ? e.message : "No se pudo apuntar");
+      setBusy(false);
+    }
+  }
+
+  if (pick) {
+    const f = pick.food;
+    const k = (v: number | null) => (v == null ? null : Math.round(v * portions * 10) / 10);
+    return (
+      <div className="p-4 space-y-4">
+        <div>
+          <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{f.name}</p>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>{Math.round(f.kcal)} kcal{f.grams != null && ` · ${Math.round(f.grams)} g`} por ración</p>
+        </div>
+        <div className="flex items-center justify-center gap-4">
+          <button onClick={() => setPortions(p => Math.max(0.5, p - 0.5))} className="w-12 h-12 rounded-xl flex items-center justify-center"
+            style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Menos"><Minus size={20} /></button>
+          <div className="w-36 text-center">
+            <p className="text-4xl font-black tabular-nums" style={{ color: "var(--text-primary)" }}>{String(portions).replace(".", ",")}</p>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>{portions === 1 ? "ración" : "raciones"}</p>
+          </div>
+          <button onClick={() => setPortions(p => p + 0.5)} className="w-12 h-12 rounded-xl flex items-center justify-center"
+            style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Más"><Plus size={20} /></button>
+        </div>
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {[["kcal", Math.round(f.kcal * portions)], ["Prot.", k(f.protein_g)], ["Hidr.", k(f.carbs_g)], ["Grasa", k(f.fat_g)]].map(([l, v]) => (
+            <div key={l as string} className="rounded-xl py-2" style={{ background: "var(--surface-2)" }}>
+              <p className="text-base font-black" style={{ color: l === "kcal" ? accents.hl : "var(--text-primary)" }}>{v ?? "—"}</p>
+              <p className="text-[10px] uppercase" style={{ color: "var(--text-muted)" }}>{l}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => { setPick(null); setPortions(1); }} className="flex-1 py-3 rounded-xl text-sm font-bold" style={inputStyle}>Volver</button>
+          <button onClick={add} disabled={busy} className="flex-1 py-3 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>
+            {busy ? "Guardando…" : "Añadir"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const match = (name: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase());
+  const savedShown = saved.filter(f => match(f.name));
+  const recentShown = recent.filter(r => !r.saved && match(r.name));
+  const when = (d: string) => {
+    const days = Math.round((Date.now() - new Date(`${d}T12:00:00`).getTime()) / 864e5);
+    return days <= 0 ? "hoy" : days === 1 ? "ayer" : `hace ${days} días`;
+  };
+
+  return (
+    <div className="p-4 space-y-3">
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar en tus platos"
+        className="w-full rounded-xl px-3 py-2.5 text-base outline-none" style={inputStyle} />
+      {saved.length === 0 && recent.length === 0 && (
+        <p className="text-sm text-center py-6" style={{ color: "var(--text-muted)" }}>
+          Aquí aparecerá lo que vayas apuntando para repetirlo con un toque. Con la estrella ⭐ lo guardas como plato tuyo.
+        </p>
+      )}
+      {savedShown.length > 0 && <p className="text-[10px] uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>Mis platos</p>}
+      {savedShown.map(f => (
+        <div key={f.food_id} className="flex items-center gap-2">
+          <button onClick={() => { setPick({ kind: "saved", food: f }); setPortions(1); }} className="flex-1 min-w-0 text-left flex items-center gap-3 py-2 px-1 rounded-lg row-hover">
+            <Star size={16} fill="currentColor" style={{ color: accents.hl }} className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{f.name}</p>
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>{f.uses ? `${f.uses} ${f.uses === 1 ? "vez" : "veces"}` : "Sin usar aún"}</p>
+            </div>
+            <span className="text-xs font-bold shrink-0" style={{ color: accents.hl }}>{Math.round(f.kcal)} kcal</span>
+          </button>
+          <button onClick={() => unsave(f)} aria-label="Quitar de Míos" style={{ color: "var(--text-muted)" }}><Trash2 size={15} /></button>
+        </div>
+      ))}
+      {recentShown.length > 0 && <p className="text-[10px] uppercase tracking-widest pt-1" style={{ color: "var(--text-muted)" }}>Recientes</p>}
+      {recentShown.map(r => (
+        <div key={r.entry_id} className="flex items-center gap-2">
+          <button onClick={() => { setPick({ kind: "recent", food: r }); setPortions(1); }} className="flex-1 min-w-0 text-left flex items-center gap-3 py-2 px-1 rounded-lg row-hover">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{r.name}</p>
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>{when(r.last_date)}{r.times > 1 && ` · ${r.times} veces`}</p>
+            </div>
+            <span className="text-xs font-bold shrink-0" style={{ color: accents.hl }}>{Math.round(r.kcal)} kcal</span>
+          </button>
+          <button onClick={() => star(r)} aria-label="Guardar en Míos" title="Guardar en Míos" style={{ color: "var(--text-muted)" }}><Star size={16} /></button>
+        </div>
       ))}
     </div>
   );

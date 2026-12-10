@@ -14,6 +14,7 @@ import { Actions, Field, Sheet, inputClass, inputStyle } from "@/components/fina
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
 import { Product, nutritionApi } from "@/lib/nutrition";
+import ScanButton from "@/components/meals/ScanButton";
 import { PantryData, PantryItem, pantryApi, qty } from "@/lib/pantry";
 
 type Tab = "lista" | "despensa";
@@ -310,6 +311,15 @@ function ItemSheet({ value, data, onClose, onSaved }: {
     toast.success("Valores rellenados", { description: `${p.name} · ${grams} g por ${f.unit === "ud" ? "unidad" : f.unit}` });
   }
 
+  async function scanned(code: string) {
+    try {
+      const p = await nutritionApi.barcode(code);
+      applyProduct(p);
+    } catch (e) {
+      toast.error((e as Error).message || "No se pudo buscar el código", { description: code });
+    }
+  }
+
   async function save() {
     setSaving(true);
     try {
@@ -362,10 +372,11 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         </div>
         <div className="flex gap-2">
           <input value={offQuery} onChange={e => setOffQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && searchOff()}
-            placeholder="Rellenar desde Open Food Facts…" className="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
+            placeholder="Rellenar desde Open Food Facts o escanear…" className="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
           <button onClick={searchOff} className="px-3 rounded-xl" style={{ background: "var(--c-main)", color: "#fff" }} aria-label="Buscar">
             {offLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
           </button>
+          <ScanButton onCode={scanned} className="px-3 rounded-xl flex items-center justify-center" style={{ background: "var(--surface)", color: "var(--c-hl)", border: "1px solid var(--border-col)" }} />
         </div>
         {offResults?.length === 0 && <p className="text-xs" style={{ color: "var(--text-muted)" }}>Sin resultados.</p>}
         {offResults?.slice(0, 6).map((p, i) => (

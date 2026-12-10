@@ -26,6 +26,20 @@ export type Product = {
   /** How it is usually counted: 1 huevo = 50 g. */
   unit?: { label: string; plural: string; grams: number } | null;
 };
+/** A saved dish: one portion with its calories and macros. */
+export type MyFood = {
+  food_id: string; name: string; grams: number | null; kcal: number; protein_g: number | null;
+  carbs_g: number | null; fat_g: number | null; code: string | null; uses: number; last_used: string | null;
+};
+export type RecentFood = Macros & {
+  entry_id: string; name: string; meal: Meal; grams: number | null; code: string | null;
+  last_date: string; times: number; saved: boolean;
+};
+type WeekStats = { days_logged: number; avg_kcal: number | null; avg_protein_g: number | null; avg_carbs_g: number | null; avg_fat_g: number | null };
+export type Weekly = {
+  days: (Macros & { date: string })[]; this_week: WeekStats; prev_week: WeekStats;
+  weight: { latest: number | null; latest_date: string | null; change_vs_week_ago: number | null };
+};
 export type PhotoItem = { name: string; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 export type PhotoEstimate = { items: PhotoItem[]; notes: string };
 
@@ -81,7 +95,20 @@ export const nutritionApi = {
     send<{ entry_id: string }>("PUT", `/nutrition/entries/${encodeURIComponent(id)}`, JSON.stringify(e)),
   deleteEntry: (id: string) => send<{ deleted: string }>("DELETE", `/nutrition/entries/${encodeURIComponent(id)}`),
   searchFoods: (q: string) => get<Product[]>(`/nutrition/foods?q=${encodeURIComponent(q)}`, 20_000),
-  barcode: (code: string) => get<Product>(`/nutrition/foods/barcode/${encodeURIComponent(code)}`, 20_000),
+  barcode: (code: string) => get<Product>(`/nutrition/foods/barcode/${encodeURIComponent(code)}`, 20_000).catch(e => {
+    if (/404/.test((e as Error).message)) throw new Error("Ese producto no está en Open Food Facts. Búscalo por nombre o apúntalo a mano.");
+    throw e;
+  }),
+  recent: () => get<RecentFood[]>("/nutrition/recent"),
+  myFoods: () => get<MyFood[]>("/nutrition/my-foods"),
+  saveMyFood: (id: string, f: Omit<MyFood, "food_id" | "uses" | "last_used">) =>
+    send<{ food_id: string }>("PUT", `/nutrition/my-foods/${encodeURIComponent(id)}`, JSON.stringify(f)),
+  deleteMyFood: (id: string) => send<{ deleted: string }>("DELETE", `/nutrition/my-foods/${encodeURIComponent(id)}`),
+  logMyFood: (id: string, date: string, meal: Meal, multiplier: number) =>
+    send<{ entry_id: string }>("POST", `/nutrition/my-foods/${encodeURIComponent(id)}/log`, JSON.stringify({ date, meal, multiplier })),
+  repeatEntry: (entryId: string, date: string, meal: Meal, multiplier: number) =>
+    send<{ entry_id: string }>("POST", `/nutrition/entries/${encodeURIComponent(entryId)}/repeat`, JSON.stringify({ date, meal, multiplier })),
+  weekly: () => get<Weekly>("/nutrition/weekly"),
   analyzePhoto: (photo: Blob, hint: string) => {
     const form = new FormData();
     form.append("photo", photo, "comida.jpg");

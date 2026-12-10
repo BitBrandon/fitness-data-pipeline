@@ -48,6 +48,8 @@ Monster Finanzas decisions (2026-12-09):
 - Editable categories with optional monthly budget; subscriptions (name, amount, frequency, next date → fixed monthly cost); savings goals with progress bar.
 - Home: total balance, this month's spending vs last month, fixed monthly cost, this month's savings. Subtle hover animations (liquid progress bars, chart line that redraws).
 - Later: loans (outstanding capital, instalment, interest, end date); AI comments on spending (pending: keep money data local for now).
+- [x] Meals v2 (2026-12-10): common foods table (~115) + counting by units; "Míos" tab (saved dishes + recents, repeat with N portions); barcode scan from a phone photo (`@zxing/library`; live camera needs https); weekly summary card.
+- Decided to postpone: AI photo analysis (January, needs the Claude API key), AI coach with meals (with the API), loans in Finanzas, push notifications (needs the server).
 - [x] Lista de la compra + despensa (2026-12-10): shopping list that is also a pantry inventory. Tick in the shop → "Terminar compra" adds to stock; below the minimum → back on the list; eating something from the pantry in Comidas logs it with its calories and takes it out of stock.
 - [x] Monster Finanzas v1 (2026-12-09): household, accounts, categories + budgets, movements, statement import, subscriptions, goals, dashboard with liquid bars and redrawing charts.
 

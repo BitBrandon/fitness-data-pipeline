@@ -1,5 +1,6 @@
 "use client";
 // Add food to a meal: search a product (Open Food Facts), analyse a photo (Claude) or type it in.
+import { useBackClose } from "@/lib/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Camera, Loader2, Minus, PencilLine, Plus, Search, Sparkles, Star, Trash2, Warehouse, X } from "lucide-react";
@@ -20,6 +21,7 @@ const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.tri
 export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose, onSaved }: {
   date: string; initialMeal: Meal; photoEnabled: boolean; onClose: () => void; onSaved: () => void;
 }) {
+  useBackClose(onClose);
   const { accents } = useTheme();
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const [tab, setTab] = useState<Tab>("buscar");

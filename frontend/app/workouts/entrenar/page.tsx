@@ -347,7 +347,7 @@ export default function TrainPage() {
           style={{ background: "var(--surface)", color: accents.hl, border: `1px dashed ${accents.hl}66` }}>
           + Añadir ejercicio
         </button>
-        <button onClick={() => setConfirm("discard")} className="w-full py-2 text-xs" style={{ color: "var(--text-muted)" }}>
+        <button onClick={() => setConfirm("discard")} className="w-full py-3.5 rounded-2xl text-sm font-bold" style={{ color: "#FF3B30", background: "var(--surface)", border: "1px solid #FF3B3055" }}>
           {editing ? "Cancelar cambios" : "Descartar entreno"}
         </button>
       </main>

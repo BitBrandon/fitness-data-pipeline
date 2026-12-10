@@ -149,6 +149,18 @@ _FOODS = [
     ("Lasaña", 147, 8, 13, 7, "ración", 300, ""),
     ("Macarrones con tomate", 138, 4.5, 24, 2.7, "ración", 250, ""),
     ("Paella", 148, 6, 22, 4, "ración", 300, ""),
+    # Platos de cuchara y guisos (valores medios de plato casero; pesa el plato y pon los gramos)
+    ("Lentejas con chorizo", 135, 8, 15, 5, "plato", 350, "lentejas guiso legumbres"),
+    ("Cocido madrileño (plato)", 120, 8, 10, 5, "plato", 400, "garbanzos cocido"),
+    ("Fabada asturiana", 150, 8.5, 11, 8, "plato", 350, "fabes alubias"),
+    ("Garbanzos con espinacas", 110, 6, 13, 3.5, "plato", 350, ""),
+    ("Potaje de garbanzos", 105, 6, 14, 2.5, "plato", 350, "legumbres"),
+    ("Guiso de carne con patatas", 105, 8, 9, 4.5, "plato", 400, "estofado"),
+    ("Pollo con arroz", 135, 10, 15, 3.5, "plato", 350, ""),
+    ("Arroz a la cubana", 150, 5, 20, 5, "plato", 350, "huevo tomate plátano"),
+    ("Espaguetis a la boloñesa", 150, 7.5, 18, 5, "plato", 350, "pasta carne tomate"),
+    ("Sopa de pollo con fideos", 40, 3, 4.5, 1, "plato", 350, ""),
+    ("Crema de verduras", 45, 1.3, 6, 1.8, "plato", 300, "puré calabacín"),
     ("Sándwich mixto", 268, 12, 28, 12, "sándwich", 150, ""),
 ]
 

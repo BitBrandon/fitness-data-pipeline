@@ -1,5 +1,6 @@
 "use client";
 // Lista de la compra + despensa. Made for the phone in the shop: big tick boxes, instant updates.
+import { useBackClose } from "@/lib/useBackClose";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -278,6 +279,7 @@ export default function CompraPage() {
 function ItemSheet({ value, data, onClose, onSaved }: {
   value: Partial<PantryItem>; data: PantryData; onClose: () => void; onSaved: () => void;
 }) {
+  useBackClose(onClose);
   const s = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
   const [f, setF] = useState({
     name: value.name ?? "", category: value.category ?? "Otros", unit: value.unit ?? "ud",

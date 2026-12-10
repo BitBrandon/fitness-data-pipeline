@@ -199,3 +199,8 @@ body {
     }
   }
 }
+
+/* phone: slightly bigger UI (everything is in rem) */
+@media (max-width: 767px) {
+  html { font-size: 17.5px; }
+}

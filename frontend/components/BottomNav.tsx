@@ -28,12 +28,12 @@ export default function BottomNav({ onSync }: { onSync: () => void }) {
       <nav className="fixed bottom-0 left-0 right-0 z-30 flex px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
         style={{ background: "var(--bg-nav)", borderTop: "1px solid var(--border-col)" }}>
         {main.map(s => (
-          <Link key={s.href} href={s.href} className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold"
+          <Link key={s.href} href={s.href} replace className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold"
             style={{ color: isActive(s.href) ? "var(--c-hl)" : "var(--text-muted)" }}>
             <SectionIcon href={s.href} size={21} /> {s.label}
           </Link>
         ))}
-        <button onClick={() => setMore(true)} className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold"
+        <button onClick={() => setMore(true)} className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold"
           style={{ color: moreActive ? "var(--c-hl)" : "var(--text-muted)" }}>
           <Ellipsis size={21} /> Más
         </button>
@@ -53,7 +53,7 @@ export default function BottomNav({ onSync }: { onSync: () => void }) {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {rest.map(s => (
-                  <Link key={s.href} href={s.href} className="flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-semibold"
+                  <Link key={s.href} href={s.href} replace className="flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-semibold"
                     style={isActive(s.href)
                       ? { background: "var(--c-active-bg)", border: "1px solid var(--c-active-brd)", color: "var(--text-primary)" }
                       : { background: "var(--surface-2)", border: "1px solid transparent", color: "var(--text-primary)" }}>

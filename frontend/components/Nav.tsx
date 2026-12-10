@@ -11,7 +11,7 @@ import { useSettings } from "@/lib/settings";
 function NavItem({ href, label, active }: { href: string; label: string; active: boolean }) {
   return (
     <Link
-      href={href}
+      href={href} replace
       className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all"
       style={active ? {
         background: "var(--c-active-bg)",

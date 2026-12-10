@@ -55,7 +55,7 @@ export default function FinanceShell({ children }: { children: React.ReactNode }
         <BackToApp />
         <nav className="flex-1 px-3 py-4 space-y-1">
           {SECTIONS.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all"
+            <Link key={href} href={href} replace className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all"
               style={active(href)
                 ? { background: "var(--c-active-bg)", border: "1px solid var(--c-active-brd)", color: "var(--text-primary)" }
                 : { border: "1px solid transparent", color: "var(--text-muted)" }}>
@@ -85,7 +85,7 @@ export default function FinanceShell({ children }: { children: React.ReactNode }
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
         style={{ background: "var(--bg-nav)", borderTop: "1px solid var(--border-col)" }}>
         {SECTIONS.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold"
+          <Link key={href} href={href} replace className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold"
             style={{ color: active(href) ? "var(--c-hl)" : "var(--text-muted)" }}>
             <Icon size={20} /> {label}
           </Link>

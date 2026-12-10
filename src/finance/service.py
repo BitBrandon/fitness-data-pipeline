@@ -121,6 +121,13 @@ def ensure_setup(household_id):
             for i, (cid, name, kind, icon) in enumerate(DEFAULT_CATEGORIES)])
 
 
+def ensure_category(household_id, category_id, name, icon):
+    """Make sure an expense category exists (older households were created before it was a default)."""
+    if not repo.get_row("fin_categories", household_id, category_id):
+        repo.save_rows("fin_categories", household_id, [
+            {"category_id": category_id, "name": name, "kind": "gasto", "icon": icon, "budget_monthly": None, "position": 50}])
+
+
 def categories(household_id):
     ensure_setup(household_id)
     return repo.list_rows("fin_categories", household_id, "position, name")

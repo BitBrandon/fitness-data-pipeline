@@ -9,6 +9,12 @@ import requests
 USER_AGENT = "MonsterFit/1.0 (self-hosted personal app)"  # OFF asks clients to identify themselves
 SEARCH_URL = "https://search.openfoodfacts.org/search"
 PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{code}"
+# Sister databases (same API) for what is not food: pets, cosmetics/hygiene, household products.
+OTHER_DBS = [
+    ("https://world.openpetfoodfacts.org/api/v2/product/{code}", "Mascotas"),
+    ("https://world.openbeautyfacts.org/api/v2/product/{code}", "Higiene"),
+    ("https://world.openproductsfacts.org/api/v2/product/{code}", "Hogar"),
+]
 FIELDS = "code,product_name,product_name_es,brands,nutriments,serving_size,image_small_url"
 
 
@@ -58,10 +64,10 @@ def search(query, limit=20):
     return [p for p in products if p["name"] and p["kcal_100g"] is not None]
 
 
-def by_barcode(code):
-    """One product by its barcode, or None if Open Food Facts doesn't have it."""
+def _fetch(url, code):
+    """Raw product from one of the databases, or None."""
     try:
-        r = requests.get(PRODUCT_URL.format(code=code), params={"fields": FIELDS},
+        r = requests.get(url.format(code=code), params={"fields": FIELDS},
                          headers={"User-Agent": USER_AGENT}, timeout=15)
     except requests.RequestException as e:
         raise FoodsUnavailable(str(e)) from e
@@ -72,7 +78,26 @@ def by_barcode(code):
     except requests.RequestException as e:
         raise FoodsUnavailable(str(e)) from e
     product = r.json().get("product")
-    if not product:
+    return {**product, "code": code} if product else None
+
+
+def by_barcode(code, anything=False):
+    """One product by its barcode, or None. Food needs calories; with anything=True (shopping
+    list) a product without them is fine and the pet/beauty/household databases are tried too."""
+    found = _fetch(PRODUCT_URL, code)
+    if found:
+        result = _normalize(found)
+        if result["name"] and (anything or result["kcal_100g"] is not None):
+            return {**result, "category_hint": None}
+    if not anything:
         return None
-    result = _normalize({**product, "code": code})
-    return result if result["kcal_100g"] is not None else None
+    for url, hint in OTHER_DBS:
+        try:
+            found = _fetch(url, code)
+        except FoodsUnavailable:
+            continue  # a sister database being down must not hide the others
+        if found:
+            result = _normalize(found)
+            if result["name"]:
+                return {**result, "category_hint": hint}
+    return None

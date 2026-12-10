@@ -15,6 +15,7 @@ import { Actions, Field, Sheet, inputClass, inputStyle } from "@/components/fina
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
 import { Product, nutritionApi } from "@/lib/nutrition";
+import { Account, financeApi } from "@/lib/finance";
 import ScanButton from "@/components/meals/ScanButton";
 import { PantryData, PantryItem, pantryApi, qty } from "@/lib/pantry";
 
@@ -36,7 +37,7 @@ export default function CompraPage() {
   const [quick, setQuick] = useState("");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Partial<PantryItem> | null>(null);
-  const [finishing, setFinishing] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
 
   const load = useCallback(() => pantryApi.items().then(setData).catch(() => toast.error("No se pudo cargar la lista", { description: "¿Hay conexión?" })), []);
   useEffect(() => {
@@ -80,20 +81,12 @@ export default function CompraPage() {
     setQuick("");
     try {
       await pantryApi.save(newId("it_"), { name, category: "Otros", unit: "ud", quantity: 0, min_quantity: null, on_list: true, to_buy: 1,
-        grams_per_unit: null, kcal_per_unit: null, protein_per_unit: null, carbs_per_unit: null, fat_per_unit: null, code: null });
+        grams_per_unit: null, kcal_per_unit: null, protein_per_unit: null, carbs_per_unit: null, fat_per_unit: null, code: null, price: null });
       load();
     } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo añadir"); }
   }
 
-  async function finish() {
-    setFinishing(true);
-    try {
-      const r = await pantryApi.finish();
-      toast.success(`¡Compra hecha! ${r.bought.length} producto(s) a la despensa`, { description: r.bought.join(", ") });
-      load();
-    } catch { toast.error("No se pudo terminar la compra"); }
-    finally { setFinishing(false); }
-  }
+  const money = (v: number) => v.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
   async function adjust(item: PantryItem, delta: number) {
     const next = Math.max(0, item.quantity + delta);
@@ -264,13 +257,15 @@ export default function CompraPage() {
       {tab === "lista" && inCart.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-30 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
           style={{ background: "linear-gradient(transparent, var(--bg) 35%)" }}>
-          <button onClick={finish} disabled={finishing} className="max-w-2xl mx-auto w-full py-4 rounded-2xl text-base font-black flex items-center justify-center gap-2 disabled:opacity-60"
+          <button onClick={() => setFinishOpen(true)} className="max-w-2xl mx-auto w-full py-4 rounded-2xl text-base font-black flex items-center justify-center gap-2"
             style={{ background: "linear-gradient(135deg,#00A843,#00C950)", color: "#fff", boxShadow: "0 0 20px rgba(0,201,80,0.35)" }}>
-            {finishing ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Terminar compra · {inCart.length} a la despensa
+            <Check size={18} /> Terminar compra · {inCart.length} a la despensa
           </button>
         </div>
       )}
 
+      {finishOpen && <FinishSheet items={inCart} money={money} onClose={() => setFinishOpen(false)}
+        onDone={() => { setFinishOpen(false); load(); }} />}
       {editing && <ItemSheet value={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
@@ -285,13 +280,21 @@ function ItemSheet({ value, data, onClose, onSaved }: {
     name: value.name ?? "", category: value.category ?? "Otros", unit: value.unit ?? "ud",
     quantity: s(value.quantity ?? 0), min: s(value.min_quantity), grams: s(value.grams_per_unit),
     kcal: s(value.kcal_per_unit), protein: s(value.protein_per_unit), carbs: s(value.carbs_per_unit), fat: s(value.fat_per_unit),
+    price: s(value.price),
   });
+  const [spend, setSpend] = useState(true);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [account, setAccount] = useState("");
+  useEffect(() => {
+    financeApi.setup().then(s => { const a = s.accounts.filter(x => !x.archived); setAccounts(a); setAccount(a[0]?.account_id ?? ""); }).catch(() => {});
+  }, []);
   const [code, setCode] = useState(value.code ?? null);
   const [saving, setSaving] = useState(false);
   const [offQuery, setOffQuery] = useState("");
   const [offResults, setOffResults] = useState<Product[] | null>(null);
   const [offLoading, setOffLoading] = useState(false);
   const isNew = !value.item_id;
+  const [idRef] = useState(() => newId("it_"));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(v => ({ ...v, [k]: e.target.value }));
   const n = (t: string) => { const x = Number(t.replace(",", ".")); return t.trim() && Number.isFinite(x) ? x : null; };
 
@@ -307,15 +310,19 @@ function ItemSheet({ value, data, onClose, onSaved }: {
   function applyProduct(p: Product) {
     const grams = n(f.grams) ?? (f.unit === "g" || f.unit === "ml" ? 1 : 100);
     const r = (v: number | null) => (v == null ? "" : String(Math.round(v * grams) / 100).replace(".", ","));
-    setF(v => ({ ...v, name: v.name || p.name, grams: String(grams), kcal: r(p.kcal_100g), protein: r(p.protein_100g), carbs: r(p.carbs_100g), fat: r(p.fat_100g) }));
+    const name = p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} ${p.brand}` : p.name;
+    const category = p.category_hint && data.categories.includes(p.category_hint) ? p.category_hint : null;
+    setF(v => ({ ...v, name: v.name || name, ...(category && v.category === "Otros" ? { category } : {}),
+      ...(p.kcal_100g == null ? {} : { grams: String(grams), kcal: r(p.kcal_100g), protein: r(p.protein_100g), carbs: r(p.carbs_100g), fat: r(p.fat_100g) }) }));
     setCode(p.code);
     setOffResults(null);
-    toast.success("Valores rellenados", { description: `${p.name} · ${grams} g por ${f.unit === "ud" ? "unidad" : f.unit}` });
+    toast.success(p.kcal_100g == null ? "Producto encontrado" : "Valores rellenados",
+      { description: p.kcal_100g == null ? name : `${p.name} · ${grams} g por ${f.unit === "ud" ? "unidad" : f.unit}` });
   }
 
   async function scanned(code: string) {
     try {
-      const p = await nutritionApi.barcode(code);
+      const p = await nutritionApi.barcode(code, true);
       applyProduct(p);
     } catch (e) {
       toast.error((e as Error).message || "No se pudo buscar el código", { description: code });
@@ -325,11 +332,16 @@ function ItemSheet({ value, data, onClose, onSaved }: {
   async function save() {
     setSaving(true);
     try {
-      await pantryApi.save(value.item_id ?? newId("it_"), {
+      await pantryApi.save(value.item_id ?? idRef, {
         name: f.name, category: f.category, unit: f.unit, quantity: n(f.quantity) ?? 0, min_quantity: n(f.min),
         on_list: value.on_list ?? false, to_buy: value.to_buy ?? 1, grams_per_unit: n(f.grams), kcal_per_unit: n(f.kcal),
-        protein_per_unit: n(f.protein), carbs_per_unit: n(f.carbs), fat_per_unit: n(f.fat), code,
+        protein_per_unit: n(f.protein), carbs_per_unit: n(f.carbs), fat_per_unit: n(f.fat), code, price: n(f.price),
       });
+      const itemId = value.item_id ?? idRef;
+      if (isNew && spend && account && n(f.price) && (n(f.quantity) ?? 0) > 0) {
+        try { await pantryApi.expense([{ item_id: itemId, amount: Math.round(n(f.price)! * n(f.quantity)! * 100) / 100 }], account); toast.success("Gasto apuntado en Finanzas"); }
+        catch { toast.error("Guardado, pero no se pudo apuntar el gasto"); }
+      }
       toast.success(isNew ? `«${f.name}» añadido` : "Guardado");
       onSaved();
     } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo guardar"); setSaving(false); }
@@ -360,6 +372,20 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         <Field label="En casa ahora"><input value={f.quantity} onChange={set("quantity")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
         <Field label="Mínimo (avisa al bajar)"><input value={f.min} onChange={set("min")} inputMode="decimal" placeholder="—" className={inputClass} style={inputStyle} /></Field>
       </div>
+      <Field label={`Precio por ${unitWord} (€)`}><input value={f.price} onChange={set("price")} inputMode="decimal" placeholder="1,25" className={inputClass} style={inputStyle} /></Field>
+      {isNew && accounts.length > 0 && n(f.price) != null && (n(f.quantity) ?? 0) > 0 && (
+        <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
+          <label className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+            <input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} className="w-4 h-4" />
+            Apuntar {(n(f.price)! * n(f.quantity)!).toLocaleString("es-ES", { style: "currency", currency: "EUR" })} como gasto en Finanzas
+          </label>
+          {spend && accounts.length > 1 && (
+            <select value={account} onChange={e => setAccount(e.target.value)} className={inputClass} style={inputStyle}>
+              {accounts.map(a => <option key={a.account_id} value={a.account_id}>{a.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
 
       <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
         <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>Para apuntarlo en Comidas (opcional)</p>
@@ -391,6 +417,70 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>Pon primero los gramos de una {unitWord}: los valores de Open Food Facts vienen por 100 g.</p>
       </div>
       <Actions onCancel={onClose} onSave={save} saving={saving} disabled={!f.name.trim()} onDelete={isNew ? undefined : remove} />
+    </Sheet>
+  );
+}
+
+/** "Terminar compra": price of each product, and whether to write the spending in Finanzas. */
+function FinishSheet({ items, money, onClose, onDone }: {
+  items: PantryItem[]; money: (v: number) => string; onClose: () => void; onDone: () => void;
+}) {
+  useBackClose(onClose);
+  const [prices, setPrices] = useState<Record<string, string>>(
+    () => Object.fromEntries(items.map(i => [i.item_id, i.price == null ? "" : String(i.price).replace(".", ",")])));
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [account, setAccount] = useState("");
+  const [toFinanzas, setToFinanzas] = useState(true);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    financeApi.setup().then(s => { const a = s.accounts.filter(x => !x.archived); setAccounts(a); setAccount(a[0]?.account_id ?? ""); }).catch(() => {});
+  }, []);
+  const num = (t: string) => { const x = Number(t.replace(",", ".")); return t.trim() && Number.isFinite(x) && x >= 0 ? x : null; };
+  const total = items.reduce((sum, i) => sum + (num(prices[i.item_id] ?? "") ?? 0) * i.to_buy, 0);
+
+  async function finish() {
+    setSaving(true);
+    try {
+      const unit: Record<string, number> = {};
+      for (const i of items) { const v = num(prices[i.item_id] ?? ""); if (v != null) unit[i.item_id] = v; }
+      const r = await pantryApi.finish(unit, toFinanzas && account && total > 0 ? account : undefined);
+      toast.success(`¡Compra hecha! ${r.bought.length} producto(s) a la despensa`,
+        { description: r.expenses.length ? r.expenses.map(e => `${e.category}: ${money(e.amount)}`).join(" · ") : r.bought.join(", ") });
+      onDone();
+    } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo terminar la compra"); setSaving(false); }
+  }
+
+  return (
+    <Sheet title="Terminar compra" onClose={onClose}>
+      <p className="text-xs" style={{ color: "var(--text-muted)" }}>Precio de una unidad (déjalo vacío si no lo sabes). Se recuerda para la próxima vez.</p>
+      <div className="space-y-1.5">
+        {items.map(i => (
+          <div key={i.item_id} className="flex items-center gap-2">
+            <span className="flex-1 min-w-0 text-sm truncate" style={{ color: "var(--text-primary)" }}>
+              {i.name} <span style={{ color: "var(--text-muted)" }}>× {qty(i.to_buy, i.unit)}</span>
+            </span>
+            <input value={prices[i.item_id] ?? ""} onChange={e => setPrices(p => ({ ...p, [i.item_id]: e.target.value }))}
+              inputMode="decimal" placeholder="€" className="w-20 rounded-lg px-2 py-1.5 text-sm text-right outline-none" style={inputStyle} />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between text-sm font-black pt-1" style={{ color: "var(--text-primary)" }}>
+        <span>Total</span><span>{money(total)}</span>
+      </div>
+      {accounts.length > 0 && total > 0 && (
+        <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
+          <label className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+            <input type="checkbox" checked={toFinanzas} onChange={e => setToFinanzas(e.target.checked)} className="w-4 h-4" />
+            Apuntar el gasto en Finanzas (por tipo de producto)
+          </label>
+          {toFinanzas && accounts.length > 1 && (
+            <select value={account} onChange={e => setAccount(e.target.value)} className={inputClass} style={inputStyle}>
+              {accounts.map(a => <option key={a.account_id} value={a.account_id}>{a.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+      <Actions onCancel={onClose} onSave={finish} saving={saving} saveLabel="Terminar compra" />
     </Sheet>
   );
 }

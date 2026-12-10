@@ -40,6 +40,7 @@ class ItemIn(BaseModel):
     carbs_per_unit: Optional[float] = None
     fat_per_unit: Optional[float] = None
     code: Optional[str] = None
+    price: Optional[float] = None
 
 
 class AdjustIn(BaseModel):
@@ -94,9 +95,32 @@ def set_checked(item_id: str, body: CheckIn, h=Depends(household)):
     return _run(service.set_checked, h[0], item_id, body.checked)
 
 
+class FinishIn(BaseModel):
+    prices: dict[str, float] = {}      # item_id -> price per unit
+    account_id: Optional[str] = None   # set to also write the spending in Finanzas
+
+
 @router.post("/finish")
-def finish(h=Depends(household)):
-    return service.finish_shopping(h[0])
+def finish(body: Optional[FinishIn] = None, h=Depends(household)):
+    body = body or FinishIn()
+    return _run(service.finish_shopping, h[0], h[1], body.prices, body.account_id)
+
+
+class ExpenseLine(BaseModel):
+    item_id: str
+    amount: float  # total paid for this product
+
+
+class ExpenseIn(BaseModel):
+    lines: list[ExpenseLine]
+    account_id: str
+    date: Optional[str] = None
+
+
+@router.post("/expense")
+def expense(body: ExpenseIn, h=Depends(household)):
+    """Spending on things already bought (e.g. scanned at home) → Finanzas."""
+    return {"expenses": _run(service.record_expense, h[0], h[1], [l.model_dump() for l in body.lines], body.account_id, body.date)}
 
 
 @router.post("/items/{item_id}/consume")

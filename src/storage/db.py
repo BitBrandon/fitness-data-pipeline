@@ -122,7 +122,7 @@ TABLES = {
     "pantry_items": (
         ["household_id", "item_id", "name", "category", "unit", "quantity", "min_quantity", "on_list",
          "to_buy", "checked", "grams_per_unit", "kcal_per_unit", "protein_per_unit", "carbs_per_unit",
-         "fat_per_unit", "code", "last_bought", "updated_at"],
+         "fat_per_unit", "code", "last_bought", "updated_at", "price"],
         ["household_id", "item_id"],
     ),
 }

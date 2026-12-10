@@ -21,6 +21,8 @@ export type Product = {
   code: string | null; name: string; brand: string | null; kcal_100g: number;
   protein_100g: number | null; carbs_100g: number | null; fat_100g: number | null;
   serving_size: string | null; image_url: string | null;
+  /** Shopping list only: pantry section guessed from the database the product came from. */
+  category_hint?: string | null;
   /** Common food from our own table (huevo frito...) rather than a packaged product. */
   generic?: boolean;
   /** How it is usually counted: 1 huevo = 50 g. */
@@ -95,8 +97,11 @@ export const nutritionApi = {
     send<{ entry_id: string }>("PUT", `/nutrition/entries/${encodeURIComponent(id)}`, JSON.stringify(e)),
   deleteEntry: (id: string) => send<{ deleted: string }>("DELETE", `/nutrition/entries/${encodeURIComponent(id)}`),
   searchFoods: (q: string) => get<Product[]>(`/nutrition/foods?q=${encodeURIComponent(q)}`, 20_000),
-  barcode: (code: string) => get<Product>(`/nutrition/foods/barcode/${encodeURIComponent(code)}`, 20_000).catch(e => {
-    if (/404/.test((e as Error).message)) throw new Error("Ese producto no está en Open Food Facts. Búscalo por nombre o apúntalo a mano.");
+  /** anything=true (shopping list): also pet food, hygiene and household products, even without calories. */
+  barcode: (code: string, anything = false) => get<Product>(`/nutrition/foods/barcode/${encodeURIComponent(code)}${anything ? "?anything=true" : ""}`, 25_000).catch(e => {
+    if (/404/.test((e as Error).message)) throw new Error(anything
+      ? "No encuentro ese producto en las bases abiertas. Ponle el nombre y el precio a mano."
+      : "Ese producto no está en Open Food Facts. Búscalo por nombre o apúntalo a mano.");
     throw e;
   }),
   recent: () => get<RecentFood[]>("/nutrition/recent"),

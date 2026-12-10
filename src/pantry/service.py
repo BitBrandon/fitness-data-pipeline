@@ -16,7 +16,16 @@ from src.training.service import LOCAL_TZ
 
 UNITS = ("ud", "paquete", "g", "kg", "ml", "L", "lata", "botella", "bolsa")
 CATEGORIES = ("Frutas y verduras", "Carne y pescado", "Lácteos y huevos", "Panadería", "Despensa",
-              "Congelados", "Bebidas", "Snacks y dulces", "Comida preparada", "Limpieza", "Higiene", "Otros")
+              "Congelados", "Bebidas", "Snacks y dulces", "Comida preparada", "Limpieza", "Higiene", "Mascotas", "Hogar", "Otros")
+
+# Pantry section → Finanzas expense category (id, name, icon)
+_SUPER = ("supermercado", "Supermercado", "ShoppingCart")
+FINANCE_CATEGORY = {
+    "Limpieza": ("hogar", "Hogar y limpieza", "House"), "Hogar": ("hogar", "Hogar y limpieza", "House"),
+    "Higiene": ("ropa", "Ropa y cuidado personal", "Shirt"),
+    "Mascotas": ("mascotas", "Mascotas", "PawPrint"),
+}
+GROUP_NAME = {"supermercado": "Alimentación", "hogar": "Hogar y limpieza", "ropa": "Higiene", "mascotas": "Mascotas"}
 
 
 class PantryError(ValueError):
@@ -88,6 +97,7 @@ def save_item(household_id, p):
         "carbs_per_unit": _num(p.get("carbs_per_unit"), "los hidratos"),
         "fat_per_unit": _num(p.get("fat_per_unit"), "la grasa"),
         "code": (str(p["code"])[:32] if p.get("code") else None),
+        "price": _num(p.get("price", old.get("price")), "el precio"),
         "last_bought": old.get("last_bought"), "updated_at": _now(),
     }
     repo.save(household_id, [row])
@@ -132,17 +142,57 @@ def set_checked(household_id, item_id, checked):
     return _public(item)
 
 
-def finish_shopping(household_id):
-    """Everything ticked goes into the pantry and leaves the list."""
+def record_expense(household_id, username, lines, account_id, date=None):
+    """Write what was spent into Monster Finanzas: one expense per kind of product
+    (food, pets, home, hygiene). lines = [{"item_id", "amount"}] with the total paid per product;
+    the price is remembered as the product's last price. Returns the list of expenses created."""
+    from src.finance import service as finance  # late import: Finanzas is a separate module
+    date = date or datetime.now(LOCAL_TZ).date().isoformat()
+    groups = {}
+    for line in lines:
+        amount = _num(line.get("amount"), "el importe")
+        if not amount:
+            continue
+        item = _get(household_id, line["item_id"])
+        cat = FINANCE_CATEGORY.get(item["category"], _SUPER)
+        groups.setdefault(cat, []).append((item["name"], amount))
+    created = []
+    for cat, parts in groups.items():
+        finance.ensure_category(household_id, *cat)
+        total = round(sum(a for _, a in parts), 2)
+        try:
+            finance.save_movement(household_id, username, {
+                "account_id": account_id, "date": date, "amount": -total, "category_id": cat[0],
+                "concept": f"Compra: {GROUP_NAME.get(cat[0], cat[1])}",
+                "note": ", ".join(f"{n} {a:g} €" for n, a in parts)[:300], "source": "manual"})
+        except finance.FinanceError as e:
+            raise PantryError(str(e))
+        created.append({"category": cat[1], "amount": total})
+    return created
+
+
+def finish_shopping(household_id, username=None, prices=None, account_id=None):
+    """Everything ticked goes into the pantry and leaves the list.
+    prices = {item_id: price per unit}; with an account, the spending is also written in Finanzas."""
     bought, today = [], datetime.now(LOCAL_TZ).date().isoformat()
+    prices, lines = prices or {}, []
     rows = repo.items(household_id)
     for item in rows:
         if item["on_list"] and item["checked"]:
-            item["quantity"] = round(item["quantity"] + (item["to_buy"] or 1), 2)
+            count = item["to_buy"] or 1
+            if prices.get(item["item_id"]) is not None:
+                item["price"] = _num(prices[item["item_id"]], "el precio")
+            if item.get("price"):
+                lines.append({"item_id": item["item_id"], "amount": round(item["price"] * count, 2)})
+            item["quantity"] = round(item["quantity"] + count, 2)
             item.update(on_list=0, checked=0, to_buy=1, last_bought=today, updated_at=_now())
             bought.append(item)
+    if lines and account_id:
+        expenses = record_expense(household_id, username, lines, account_id, today)  # before saving: nothing changes if it fails
+    else:
+        expenses = []
     repo.save(household_id, bought)
-    return {"bought": [i["name"] for i in bought]}
+    return {"bought": [i["name"] for i in bought], "expenses": expenses}
 
 
 def consume(household_id, username, item_id, amount, date, meal, kcal=None):

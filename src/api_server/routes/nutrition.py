@@ -98,15 +98,15 @@ def search_foods(q: str = Query(..., min_length=2, max_length=80), username: str
 
 
 @router.get("/foods/barcode/{code}")
-def food_by_barcode(code: str, username: str = Depends(get_current_user)):
+def food_by_barcode(code: str, anything: bool = False, username: str = Depends(get_current_user)):
     if not code.isdigit() or not 6 <= len(code) <= 14:
         raise HTTPException(status_code=400, detail="Código de barras no válido.")
     try:
-        product = foods.by_barcode(code)
+        product = foods.by_barcode(code, anything=anything)
     except foods.FoodsUnavailable:
         raise HTTPException(status_code=502, detail="Open Food Facts no responde ahora mismo.")
     if product is None:
-        raise HTTPException(status_code=404, detail="Ese producto no está en Open Food Facts.")
+        raise HTTPException(status_code=404, detail="No encuentro ese producto en las bases abiertas (Open Food/Pet/Beauty Facts).")
     return product
 
 

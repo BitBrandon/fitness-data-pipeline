@@ -8,6 +8,8 @@ export type PantryItem = {
   quantity: number; min_quantity: number | null; on_list: boolean; to_buy: number; checked: boolean;
   grams_per_unit: number | null; kcal_per_unit: number | null; protein_per_unit: number | null;
   carbs_per_unit: number | null; fat_per_unit: number | null; code: string | null; last_bought: string | null;
+  /** Last price paid for one unit (€). */
+  price: number | null;
   low: boolean;
 };
 export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
@@ -55,7 +57,11 @@ export const pantryApi = {
   setList: (itemId: string, on_list: boolean, to_buy?: number) =>
     send<PantryItem>("POST", `/pantry/items/${id(itemId)}/list`, { on_list, to_buy }),
   check: (itemId: string, checked: boolean) => send<PantryItem>("POST", `/pantry/items/${id(itemId)}/check`, { checked }),
-  finish: () => send<{ bought: string[] }>("POST", "/pantry/finish"),
+  /** prices: price per unit by item; with accountId the spending is also written in Monster Finanzas. */
+  finish: (prices: Record<string, number>, accountId?: string) =>
+    send<{ bought: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/finish", { prices, account_id: accountId }),
+  expense: (lines: { item_id: string; amount: number }[], accountId: string) =>
+    send<{ expenses: { category: string; amount: number }[] }>("POST", "/pantry/expense", { lines, account_id: accountId }),
   consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number) =>
     send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal }),
 };

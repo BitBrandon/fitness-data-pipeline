@@ -47,6 +47,26 @@ class PantryTest(TempDbTest):
         self.assertIsNotNone(self.get(salad)["last_bought"])
         self.assertEqual(service.finish_shopping(H)["bought"], [])  # nothing ticked any more
 
+    def test_prices_go_to_finanzas_by_kind_of_product(self):
+        from src.finance import service as finance
+        from src.storage import finance as fin_repo
+        account = finance.save_account(H, {"name": "Cuenta", "initial_balance": 100})
+        milk = self.item("Leche", category="Lácteos y huevos", on_list=True, to_buy=2)
+        dog = self.item("Comida perro", category="Mascotas", on_list=True, to_buy=1)
+        paper = self.item("Papel higiénico", category="Higiene", on_list=True, to_buy=1)
+        for i in (milk, dog, paper):
+            service.set_checked(H, i, True)
+        r = service.finish_shopping(H, "brandon", {milk: 1.1, dog: 20, paper: 5.5}, account)
+        self.assertEqual({e["category"]: e["amount"] for e in r["expenses"]},
+                         {"Supermercado": 2.2, "Mascotas": 20, "Ropa y cuidado personal": 5.5})
+        self.assertEqual(self.get(dog)["price"], 20)
+        moves = fin_repo.movements(H, limit=10)
+        self.assertEqual(sorted(m["amount"] for m in moves), [-20, -5.5, -2.2])
+        # without prices/account nothing is written
+        service.set_list(H, milk, True)
+        service.set_checked(H, milk, True)
+        self.assertEqual(service.finish_shopping(H)["expenses"], [])
+
     def test_below_minimum_goes_back_on_the_list(self):
         milk = self.item("Leche", quantity=3, min_quantity=2)
         r = service.adjust(H, milk, -1)

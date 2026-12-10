@@ -29,8 +29,8 @@ export async function readBarcode(file: File): Promise<string | null> {
   return null;
 }
 
-export default function ScanButton({ onCode, className, style }: {
-  onCode: (code: string) => void; className?: string; style?: React.CSSProperties;
+export default function ScanButton({ onCode, className, style, label }: {
+  onCode: (code: string) => void; className?: string; style?: React.CSSProperties; label?: string;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -56,6 +56,7 @@ export default function ScanButton({ onCode, className, style }: {
       <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className={className} style={style}
         aria-label="Escanear código de barras" title="Escanear código de barras">
         {busy ? <Loader2 size={18} className="animate-spin" /> : <ScanBarcode size={18} />}
+        {label}
       </button>
     </>
   );

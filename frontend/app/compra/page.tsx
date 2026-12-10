@@ -355,6 +355,8 @@ function ItemSheet({ value, data, onClose, onSaved }: {
   const unitWord = f.unit === "ud" ? "unidad" : f.unit;
   return (
     <Sheet title={isNew ? "Nuevo producto" : f.name || "Producto"} onClose={onClose}>
+      <ScanButton onCode={scanned} label="Escanear código de barras" className="w-full py-3 rounded-xl text-sm font-black flex items-center justify-center gap-2"
+        style={{ background: "linear-gradient(135deg,var(--c-main),var(--c-light))", color: "#fff" }} />
       <Field label="Nombre"><input autoFocus={isNew} value={f.name} onChange={set("name")} placeholder="Ensalada" className={inputClass} style={inputStyle} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Sección">
@@ -404,7 +406,6 @@ function ItemSheet({ value, data, onClose, onSaved }: {
           <button onClick={searchOff} className="px-3 rounded-xl" style={{ background: "var(--c-main)", color: "#fff" }} aria-label="Buscar">
             {offLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
           </button>
-          <ScanButton onCode={scanned} className="px-3 rounded-xl flex items-center justify-center" style={{ background: "var(--surface)", color: "var(--c-hl)", border: "1px solid var(--border-col)" }} />
         </div>
         {offResults?.length === 0 && <p className="text-xs" style={{ color: "var(--text-muted)" }}>Sin resultados.</p>}
         {offResults?.slice(0, 6).map((p, i) => (

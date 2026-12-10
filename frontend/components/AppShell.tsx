@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import Nav from "./Nav";
-import RadialMenu from "./RadialMenu";
+import BottomNav from "./BottomNav";
 import BotGuide from "./BotGuide";
 import SettingsModal from "./SettingsModal";
 import SyncModal from "./SyncModal";
@@ -31,7 +31,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
         {children}
       </motion.div>
-      <RadialMenu />
+      <BottomNav onSync={() => setSyncOpen(true)} />
       <BotGuide />
       <SettingsModal />
       <SyncModal

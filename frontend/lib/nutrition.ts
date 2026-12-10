@@ -21,6 +21,10 @@ export type Product = {
   code: string | null; name: string; brand: string | null; kcal_100g: number;
   protein_100g: number | null; carbs_100g: number | null; fat_100g: number | null;
   serving_size: string | null; image_url: string | null;
+  /** Common food from our own table (huevo frito...) rather than a packaged product. */
+  generic?: boolean;
+  /** How it is usually counted: 1 huevo = 50 g. */
+  unit?: { label: string; plural: string; grams: number } | null;
 };
 export type PhotoItem = { name: string; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 export type PhotoEstimate = { items: PhotoItem[]; notes: string };

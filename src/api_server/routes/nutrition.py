@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from src.api import claude_vision
 from src.api_server.deps import get_current_user
-from src.nutrition import foods, service
+from src.nutrition import foods, generic, service
 from src.nutrition.service import MEALS, NutritionError
 from src.storage import nutrition as repo
 
@@ -63,9 +63,14 @@ def delete_entry(entry_id: str, username: str = Depends(get_current_user)):
 
 @router.get("/foods")
 def search_foods(q: str = Query(..., min_length=2, max_length=80), username: str = Depends(get_current_user)):
+    """Common foods first (huevo frito, arroz cocido...), then packaged products from Open Food Facts.
+    If Open Food Facts is down, the common foods still answer."""
+    common = generic.search(q)
     try:
-        return foods.search(q)
+        return common + foods.search(q)
     except foods.FoodsUnavailable:
+        if common:
+            return common
         raise HTTPException(status_code=502, detail="Open Food Facts no responde ahora mismo.")
 
 

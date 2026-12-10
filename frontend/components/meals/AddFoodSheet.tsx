@@ -71,7 +71,10 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
 
         <div className="overflow-y-auto flex-1">
           {tab === "buscar" && <SearchTab inputStyle={inputStyle} saving={saving}
-            onAdd={(p, grams) => save([{ ...base, name: p.brand ? `${p.name} (${p.brand})` : p.name, grams, ...scale(p, grams), source: "off", code: p.code }])} />}
+            onAdd={(p, grams, count) => save([{
+              ...base, name: (p.brand ? `${p.name} (${p.brand})` : p.name) + (count ? ` × ${count}` : ""),
+              grams, ...scale(p, grams), source: p.generic ? "manual" : "off", code: p.code,
+            }])} />}
           {tab === "despensa" && <PantryTab date={date} meal={meal} onDone={() => { onSaved(); onClose(); }} />}
           {tab === "foto" && <PhotoTab enabled={photoEnabled} inputStyle={inputStyle} saving={saving}
             onAdd={items => save(items.map(i => ({ ...base, name: i.name, grams: i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, source: "ia" as const })))} />}
@@ -83,9 +86,11 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
   );
 }
 
-// ── Search (Open Food Facts) ──────────────────────────────────────────────────
+// ── Search: common foods (huevo frito...) first, then Open Food Facts products ─
+const fmtCount = (n: number) => String(n).replace(".", ",");
+
 function SearchTab({ inputStyle, saving, onAdd }: {
-  inputStyle: React.CSSProperties; saving: boolean; onAdd: (p: Product, grams: number) => void;
+  inputStyle: React.CSSProperties; saving: boolean; onAdd: (p: Product, grams: number, count?: string) => void;
 }) {
   const { accents } = useTheme();
   const [q, setQ] = useState("");
@@ -94,6 +99,8 @@ function SearchTab({ inputStyle, saving, onAdd }: {
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Product | null>(null);
   const [grams, setGrams] = useState("100");
+  const [byUnit, setByUnit] = useState(false);  // count units (2 huevos) instead of grams
+  const [count, setCount] = useState(1);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -116,20 +123,46 @@ function SearchTab({ inputStyle, saving, onAdd }: {
   }, [q]);
 
   if (picked) {
-    const g = num(grams) ?? 0;
+    const unit = picked.unit ?? null;
+    const g = byUnit && unit ? Math.round(count * unit.grams * 10) / 10 : num(grams) ?? 0;
     const m = scale(picked, g);
     return (
       <div className="p-4 space-y-4">
         <div>
           <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{picked.name}</p>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            {picked.brand && `${picked.brand} · `}{picked.kcal_100g} kcal / 100 g{picked.serving_size && ` · ración: ${picked.serving_size}`}
+            {picked.generic ? "Valores medios aproximados · " : picked.brand && `${picked.brand} · `}
+            {picked.kcal_100g} kcal / 100 g{unit && ` · 1 ${unit.label} ≈ ${unit.grams} g`}
+            {picked.serving_size && ` · ración: ${picked.serving_size}`}
           </p>
         </div>
-        <label className="block text-xs" style={{ color: "var(--text-muted)" }}>¿Cuántos gramos?
-          <input autoFocus value={grams} onChange={e => setGrams(e.target.value)} inputMode="decimal"
-            className="w-full mt-1 rounded-xl px-3 py-3 text-lg font-black outline-none" style={inputStyle} />
-        </label>
+        {unit && (
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
+            {([[true, `Por ${unit.plural.split(" ")[0]}`], [false, "En gramos"]] as const).map(([mode, label]) => (
+              <button key={label} onClick={() => setByUnit(mode)} className="py-2 rounded-lg text-sm font-bold"
+                style={byUnit === mode ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {unit && byUnit ? (
+          <div className="flex items-center justify-center gap-4">
+            <button onClick={() => setCount(c => Math.max(0.5, c - 0.5))} className="w-12 h-12 rounded-xl flex items-center justify-center"
+              style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Menos"><Minus size={20} /></button>
+            <div className="w-36 text-center">
+              <p className="text-4xl font-black tabular-nums" style={{ color: "var(--text-primary)" }}>{fmtCount(count)}</p>
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>{count === 1 ? unit.label : unit.plural} · {Math.round(g)} g</p>
+            </div>
+            <button onClick={() => setCount(c => c + (c < 2 ? 0.5 : 1))} className="w-12 h-12 rounded-xl flex items-center justify-center"
+              style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Más"><Plus size={20} /></button>
+          </div>
+        ) : (
+          <label className="block text-xs" style={{ color: "var(--text-muted)" }}>¿Cuántos gramos?
+            <input autoFocus value={grams} onChange={e => setGrams(e.target.value)} inputMode="decimal"
+              className="w-full mt-1 rounded-xl px-3 py-3 text-lg font-black outline-none" style={inputStyle} />
+          </label>
+        )}
         <div className="grid grid-cols-4 gap-2 text-center">
           {[["kcal", m.kcal], ["Prot.", m.protein_g], ["Hidr.", m.carbs_g], ["Grasa", m.fat_g]].map(([l, v]) => (
             <div key={l as string} className="rounded-xl py-2" style={{ background: "var(--surface-2)" }}>
@@ -140,7 +173,7 @@ function SearchTab({ inputStyle, saving, onAdd }: {
         </div>
         <div className="flex gap-2">
           <button onClick={() => setPicked(null)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={inputStyle}>Volver</button>
-          <button onClick={() => onAdd(picked, g)} disabled={!g || saving}
+          <button onClick={() => onAdd(picked, g, unit && byUnit ? fmtCount(count) : undefined)} disabled={!g || saving}
             className="flex-1 py-3 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>
             {saving ? "Guardando…" : "Añadir"}
           </button>
@@ -151,7 +184,7 @@ function SearchTab({ inputStyle, saving, onAdd }: {
 
   return (
     <div className="p-4 space-y-3">
-      <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Producto, marca o código de barras"
+      <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Huevo frito, arroz, yogur, código de barras…"
         className="w-full rounded-xl px-3 py-2.5 text-base outline-none" style={inputStyle} />
       {loading && <p className="text-xs flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}><Loader2 size={13} className="animate-spin" /> Buscando…</p>}
       {error && <p className="text-xs" style={{ color: accents.hl2 }}>{error}</p>}
@@ -159,20 +192,23 @@ function SearchTab({ inputStyle, saving, onAdd }: {
         <p className="text-sm text-center py-4" style={{ color: "var(--text-muted)" }}>Nada encontrado. Prueba con otras palabras o añádelo a mano.</p>
       )}
       {results?.map((p, i) => (
-        <button key={`${p.code}-${i}`} onClick={() => { setPicked(p); setGrams("100"); }}
+        <button key={`${p.code ?? p.name}-${i}`} onClick={() => { setPicked(p); setGrams("100"); setCount(1); setByUnit(!!p.unit); }}
           className="w-full text-left flex items-center gap-3 py-2 row-hover rounded-lg px-1">
           {p.image_url
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={p.image_url} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
-            : <div className="w-10 h-10 rounded-lg shrink-0" style={{ background: "var(--surface-2)" }} />}
+            : <div className="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center text-[9px] font-black uppercase"
+                style={{ background: "var(--surface-2)", color: p.generic ? accents.hl : "var(--text-muted)" }}>{p.generic ? "Común" : ""}</div>}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{p.name}</p>
-            <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>{p.brand ?? "Sin marca"}</p>
+            <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+              {p.generic ? (p.unit ? `1 ${p.unit.label} ≈ ${p.unit.grams} g` : "Por 100 g") : p.brand ?? "Sin marca"}
+            </p>
           </div>
-          <span className="text-xs font-bold shrink-0" style={{ color: accents.hl }}>{Math.round(p.kcal_100g)} kcal</span>
+          <span className="text-xs font-bold shrink-0" style={{ color: accents.hl }}>{Math.round(p.kcal_100g)} kcal/100 g</span>
         </button>
       ))}
-      <p className="text-[10px] text-center pt-2" style={{ color: "var(--text-muted)" }}>Datos de Open Food Facts · valores por 100 g</p>
+      <p className="text-[10px] text-center pt-2" style={{ color: "var(--text-muted)" }}>«Común»: valores medios aproximados · el resto, productos de Open Food Facts</p>
     </div>
   );
 }

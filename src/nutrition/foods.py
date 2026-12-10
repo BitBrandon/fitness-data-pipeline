@@ -42,6 +42,7 @@ def _normalize(p):
         "fat_100g": _number(n.get("fat_100g")),
         "serving_size": p.get("serving_size"),
         "image_url": p.get("image_small_url"),
+        "generic": False, "unit": None,
     }
 
 

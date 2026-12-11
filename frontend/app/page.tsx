@@ -14,6 +14,7 @@ import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
 import { nutritionApi } from "@/lib/nutrition";
 import { euros, financeApi, localDate } from "@/lib/finance";
 import { pantryApi } from "@/lib/pantry";
+import { adminApi, type Status } from "@/lib/admin";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -72,6 +73,7 @@ export default function MonsterAppHome() {
   const [kcal, setKcal] = useState<{ kcal: number; protein: number } | null>(null);
   const [spent, setSpent] = useState<number | null>(null);
   const [toBuy, setToBuy] = useState<number | null>(null);
+  const [system, setSystem] = useState<Status | null>(null);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.replace("/login"); return; }
@@ -82,6 +84,7 @@ export default function MonsterAppHome() {
     nutritionApi.day(localDate()).then(d => setKcal({ kcal: d.totals.kcal ?? 0, protein: d.totals.protein_g ?? 0 })).catch(() => {});
     financeApi.dashboard().then(d => setSpent(d.accounts.length ? d.month.spent : null)).catch(() => {});
     pantryApi.items().then(d => setToBuy(d.items.filter(i => i.on_list && !i.checked).length)).catch(() => {});
+    adminApi.me().then(m => { if (m.role === "admin") adminApi.status().then(setSystem).catch(() => {}); }).catch(() => {});
     const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
   }, [router]);
@@ -147,6 +150,20 @@ export default function MonsterAppHome() {
             title="Compra" tagline="Y despensa"
             stat={toBuy != null ? String(toBuy) : undefined} statLabel={toBuy != null ? (toBuy === 1 ? "cosa por comprar" : "cosas por comprar") : undefined} />
         </div>
+
+        <motion.button onClick={() => router.push("/sistema")} className="w-full mt-7 rounded-2xl p-4 flex items-center gap-3 text-left glass"
+          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.34, duration: 0.6, ease: EASE }} whileTap={{ scale: 0.98 }}>
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: system ? (system.all_ok ? "#00C950" : "#FF9F0A") : "var(--text-muted)", boxShadow: system?.all_ok ? "0 0 10px #00C950" : undefined }} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+              {system ? (system.all_ok ? "Todo en orden en la Guarida" : `${system.problems} aviso(s) en la Guarida`) : "Sistema y ajustes"}
+            </span>
+            <span className="block text-xs truncate" style={{ color: "var(--text-muted)" }}>
+              {system ? system.checks.filter(c => c.ok === false).map(c => c.label).join(" · ") || "Servidor, IA, copias, disco y Tailscale" : "Tu cuenta, contraseña y ajustes"}
+            </span>
+          </span>
+          <ArrowUpRight size={16} style={{ color: "var(--text-muted)" }} />
+        </motion.button>
 
         <motion.div className="mt-7" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.6, ease: EASE }}>
           <p className="text-xs font-bold uppercase tracking-[0.14em] mb-3" style={{ color: "var(--text-muted)" }}>Atajos</p>

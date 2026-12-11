@@ -9,7 +9,7 @@ import getpass
 import sys
 
 from src.storage.db import init_db
-from src.storage.user_auth import create_user, normalize_username, set_user_password, user_exists
+from src.storage.user_auth import create_user, get_users, normalize_username, set_user_password, user_exists
 
 
 def main(argv=None):
@@ -36,7 +36,8 @@ def main(argv=None):
         set_user_password(username, password)
         print(f"Contraseña de {username} cambiada.")
     else:
-        create_user(username, password)
+        # the very first user is the administrator of the Guarida
+        create_user(username, password, role="user" if get_users() else "admin")
         print(f"Usuario {username} creado.")
     return 0
 

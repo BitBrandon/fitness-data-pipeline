@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 import src.config  # noqa: F401  (loads .env)
 from src.api_server import throttle
-from src.storage.user_auth import get_user_record, set_user_password, validate_user_password
+from src.storage.user_auth import get_user_record, is_admin, set_user_password, validate_user_password
 
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "")
 if len(SECRET_KEY) < 16 or SECRET_KEY == "change-me-in-production":
@@ -88,6 +88,11 @@ def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     throttle.record_success(username, ip)
     # Same normalization as the users table, so "Brandon" and "brandon" are one account
     return {"access_token": create_access_token(username), "token_type": "bearer"}
+
+
+@router.get("/me")
+def me(username: str = Depends(decode_token_dep)):
+    return {"username": username, "role": "admin" if is_admin(username) else "user"}
 
 
 class PasswordChange(BaseModel):

@@ -14,7 +14,7 @@ from src.config import DB_PATH
 TABLES = {
     "users": (
         # csv_path and hevy_api_key are left over from the Hevy era: unused, kept so old databases match
-        ["username", "password_hash", "csv_path", "hevy_api_key", "tokens_valid_after"],
+        ["username", "password_hash", "csv_path", "hevy_api_key", "tokens_valid_after", "role"],
         ["username"],
     ),
     # Failed logins per "user|address": 5 failures lock it for a while, longer each time
@@ -142,7 +142,7 @@ TABLES = {
     ),
 }
 
-_TEXT_COLUMNS = {"key", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
+_TEXT_COLUMNS = {"key", "role", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
                  "workout", "exercise", "week", "summary_text", "source",
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
                  "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",

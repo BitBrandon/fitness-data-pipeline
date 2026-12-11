@@ -53,7 +53,7 @@ def user_exists(username):
     return get_user_record(username) is not None
 
 
-def create_user(username, password):
+def create_user(username, password, role="user"):
     normalized_username = normalize_username(username)
 
     if not normalized_username:
@@ -65,6 +65,7 @@ def create_user(username, password):
     db.write_rows("users", [{
         "username": normalized_username,
         "password_hash": hash_password(password),
+        "role": role,
     }], mode="ignore")
     return True
 
@@ -76,6 +77,15 @@ def set_user_password(username, password):
         "password_hash": hash_password(password),
         "tokens_valid_after": int(time.time()),
     }])
+
+
+def is_admin(username):
+    record = get_user_record(username)
+    return bool(record and record.get("role") == "admin")
+
+
+def set_role(username, role):
+    db.write_rows("users", [{"username": normalize_username(username), "role": role}])
 
 
 def validate_user_password(username, password):

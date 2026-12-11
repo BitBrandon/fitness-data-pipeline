@@ -6,7 +6,7 @@ import { changePassword } from "@/lib/api";
 import { toast } from "sonner";
 
 /** Change password: the current one + the new one (10+ characters). Other devices are signed out. */
-function PasswordSection() {
+export function PasswordSection() {
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");

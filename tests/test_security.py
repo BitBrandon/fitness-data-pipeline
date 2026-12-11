@@ -82,6 +82,55 @@ class SecurityTest(unittest.TestCase):
             conn.execute("DELETE FROM users")
         self.assertEqual(self.client.get("/pantry/items", headers={"Authorization": f"Bearer {token}"}).status_code, 401)
 
+class AdminTest(SecurityTest):
+    def setUp(self):
+        super().setUp()
+        create_user("jefe", "contraseña-del-jefe-1", role="admin")
+
+    def headers(self, user="jefe", password="contraseña-del-jefe-1"):
+        token = self.login(password, user).json()["access_token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_only_the_admin_gets_in(self):
+        ana = self.headers("ana", "contraseña-correcta-1")
+        for path in ("/admin/users", "/admin/status"):
+            self.assertEqual(self.client.get(path, headers=ana).status_code, 403)
+        self.assertEqual(self.client.get("/admin/users").status_code, 401)
+        self.assertEqual(self.client.get("/auth/me", headers=ana).json()["role"], "user")
+        self.assertEqual(self.client.get("/auth/me", headers=self.headers()).json()["role"], "admin")
+
+    def test_status_reports_checks_without_secrets(self):
+        from src.admin import status
+        status._cache.update(at=0, value=None)
+        with mock.patch.object(status, "_http_ok", return_value=(True, "responde en 5 ms")), \
+             mock.patch.object(status, "_tailscale", return_value={"key": "tailscale", "label": "Tailscale", "ok": True, "detail": "Running"}), \
+             mock.patch.object(status, "_web", return_value={"key": "web", "label": "Web", "ok": True, "detail": ""}):
+            r = self.client.get("/admin/status?refresh=true", headers=self.headers())
+        self.assertEqual(r.status_code, 200)
+        keys = {c["key"] for c in r.json()["checks"]}
+        self.assertTrue({"api", "db", "backup", "disk", "off", "security", "keys"} <= keys)
+        self.assertNotIn("gsk_", r.text)   # a Groq key never appears
+
+    def test_admin_creates_a_user_sets_her_password_and_unlocks(self):
+        h = self.headers()
+        self.assertEqual(self.client.post("/admin/users", json={"username": "emma", "password": "corta"}, headers=h).status_code, 400)
+        r = self.client.post("/admin/users", json={"username": "Emma", "password": "contraseña-de-emma-1"}, headers=h)
+        self.assertEqual(r.json(), {"created": "emma"})
+        from src.storage import finance as households
+        self.assertEqual(households.household_of("emma"), households.household_of("jefe"))   # shares Finanzas and the list
+        self.assertEqual(self.client.post("/admin/users", json={"username": "emma", "password": "contraseña-de-emma-1"}, headers=h).status_code, 409)
+        emma_token = self.login("contraseña-de-emma-1", "emma").json()["access_token"]
+        time.sleep(1.1)
+        self.assertEqual(self.client.post("/admin/users/emma/password", json={"new_password": "nueva-de-emma-2026"}, headers=h).status_code, 200)
+        self.assertEqual(self.client.get("/auth/me", headers={"Authorization": f"Bearer {emma_token}"}).status_code, 401)  # signed out
+        self.assertEqual(self.login("nueva-de-emma-2026", "emma").status_code, 200)
+        for _ in range(5):
+            self.login("mal", "emma")
+        self.assertEqual(self.login("nueva-de-emma-2026", "emma").status_code, 429)
+        self.assertEqual(self.client.post("/admin/users/emma/unlock", headers=h).json()["unlocked"], 1)
+        self.assertEqual(self.login("nueva-de-emma-2026", "emma").status_code, 200)
+        self.assertEqual(self.client.post("/admin/users/nadie/password", json={"new_password": "x" * 12}, headers=h).status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

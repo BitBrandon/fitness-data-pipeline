@@ -20,6 +20,7 @@ from src.api_server.routes.training import router as training_router
 from src.api_server.routes.nutrition import router as nutrition_router
 from src.api_server.routes.finance import router as finance_router
 from src.api_server.routes.pantry import router as pantry_router
+from src.api_server.routes.admin import router as admin_router
 from src.api_server.routes.debug import router as debug_router
 from src.api_server.routes.health import router as health_router
 from src.storage.db import init_db
@@ -101,6 +102,7 @@ app.include_router(finance_router)
 app.include_router(pantry_router)
 app.include_router(sync_router)
 app.include_router(ai_router)
+app.include_router(admin_router)
 app.include_router(debug_router)
 app.include_router(health_router)
 

@@ -117,7 +117,9 @@ class AdminTest(SecurityTest):
         r = self.client.post("/admin/users", json={"username": "Emma", "password": "contraseña-de-emma-1"}, headers=h)
         self.assertEqual(r.json(), {"created": "emma"})
         from src.storage import finance as households
-        self.assertEqual(households.household_of("emma"), households.household_of("jefe"))   # shares Finanzas and the list
+        self.assertNotEqual(households.household_of("emma"), households.household_of("jefe"))   # private by default
+        r2 = self.client.post("/admin/users", json={"username": "luis", "password": "contraseña-de-luis-1", "share_household": True}, headers=h)
+        self.assertEqual(households.household_of("luis"), households.household_of("jefe"))       # only when asked
         self.assertEqual(self.client.post("/admin/users", json={"username": "emma", "password": "contraseña-de-emma-1"}, headers=h).status_code, 409)
         emma_token = self.login("contraseña-de-emma-1", "emma").json()["access_token"]
         time.sleep(1.1)

@@ -9,6 +9,7 @@ import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 import { AlertTriangle, ChartLine, Dumbbell, Flame, Play, Scale } from "lucide-react";
 import { toast } from "sonner";
+import NumberFlow from "@number-flow/react";
 import { loadActive, newWorkout, saveActive } from "@/lib/training";
 
 const DEFAULT_STEP_GOAL    = 8000;
@@ -23,9 +24,9 @@ function localDateStr(d = new Date()) {
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return "BUENOS DÍAS";
-  if (h < 20) return "BUENAS TARDES";
-  return "BUENAS NOCHES";
+  if (h < 12) return "Buenos días";
+  if (h < 20) return "Buenas tardes";
+  return "Buenas noches";
 }
 
 function calcStreak(activity: ActivityRow[], stepGoal: number): number {
@@ -245,67 +246,55 @@ export default function Dashboard() {
       <main className="max-w-2xl mx-auto px-4 py-5 space-y-4">
 
         {/* ── HEADER ── */}
-        <div className="animate-fade-up">
-          <p className="text-[9px] tracking-[0.3em] font-semibold uppercase" style={{ color: accents.main }}>
-            {new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }).toUpperCase()}
-          </p>
-          <div className="flex items-center justify-between mt-0.5">
-            <h1 className="text-xl font-black tracking-tight" style={{ color: "var(--text-primary)" }}>
-              {greeting()}{username ? `, ${username.toUpperCase()}` : ""}
-            </h1>
-            {streak > 0 && (
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold"
-                style={{ background: `${accents.hl2}1F`, border: `1px solid ${accents.hl2}4D`, color: accents.hl2 }}>
-                <Flame size={13} /> {streak}d
-              </span>
-            )}
-          </div>
-          {isStale && today && (
-            <p className="text-[10px] mt-1" style={{ color: accents.hl2 }}>
-              <span className="inline-flex items-center gap-1"><AlertTriangle size={11} /> Último dato: {today.date} — sincroniza para actualizar</span>
+        <div className="animate-fade-up flex items-end justify-between gap-3 pt-1">
+          <div>
+            <p className="text-sm first-letter:uppercase" style={{ color: "var(--text-muted)" }}>
+              {new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}
             </p>
+            <h1 className="text-[2rem] leading-[1.05] font-black mt-0.5" style={{ color: "var(--text-primary)" }}>
+              {greeting()}{username ? <>,<br /><span style={{ color: "var(--c-hl)" }}>{username.charAt(0).toUpperCase() + username.slice(1)}</span></> : ""}
+            </h1>
+          </div>
+          {streak > 0 && (
+            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-black shrink-0"
+              style={{ background: `${accents.hl2}22`, color: accents.hl2 }}>
+              <Flame size={15} /> {streak} {streak === 1 ? "día" : "días"}
+            </span>
           )}
         </div>
+        {isStale && today && (
+          <p className="text-xs" style={{ color: accents.hl2 }}>
+            <span className="inline-flex items-center gap-1"><AlertTriangle size={12} /> Último dato: {today.date} — sincroniza para actualizar</span>
+          </p>
+        )}
 
-        {/* ── HERO: STEPS ── */}
-        <div className="scan-on-mount rounded-2xl lift p-5 animate-fade-up" style={{
-          background: "var(--surface)",
-          border: "1px solid var(--border-glow)",
-          boxShadow: "0 0 30px var(--c-glow)",
+        {/* ── HERO: STEPS + the big button ── */}
+        <div className="relative overflow-hidden rounded-[1.9rem] p-5 animate-fade-up" style={{
+          background: `radial-gradient(100% 120% at 100% 0%, ${accents.main}AA, transparent 62%), radial-gradient(80% 90% at 0% 100%, ${accents.light}33, transparent 70%), var(--bg-solid)`,
+          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 20px 50px -22px ${accents.main}`,
+          border: `1px solid ${accents.main}55`,
           animationDelay: "50ms",
         }}>
-          <div className="flex items-end justify-between mb-3">
-            <div>
-              <p className="text-[9px] uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>Pasos hoy</p>
-              <p className="text-4xl font-black leading-none mt-1" style={{
-                color: "var(--text-primary)",
-                textShadow: "0 0 20px var(--c-glow)",
-              }}>
-                {today?.steps?.toLocaleString() ?? "—"}
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--text-muted)" }}>Pasos hoy</p>
+              <p className="text-[3.4rem] font-black leading-none mt-1 tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {today?.steps != null ? <NumberFlow value={today.steps} locales="es-ES" /> : "—"}
               </p>
+              <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>de {STEP_GOAL.toLocaleString("es-ES")}</p>
             </div>
-            <div className="text-right">
-              <p className="text-2xl font-black" style={{ color: stepPct >= 100 ? "#00C950" : accents.main }}>
-                {stepPct}%
-              </p>
-              <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>meta {STEP_GOAL.toLocaleString()}</p>
+            <div className="relative shrink-0" style={{ width: 112, height: 112 }}>
+              <svg width="112" height="112" viewBox="0 0 112 112" style={{ transform: "rotate(-90deg)" }}>
+                <circle cx="56" cy="56" r="48" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="9" />
+                <circle cx="56" cy="56" r="48" fill="none" strokeWidth="9" strokeLinecap="round"
+                  stroke={stepPct >= 100 ? "#00E060" : "var(--c-hl)"} strokeDasharray={`${(stepPct / 100) * 301.6} 301.6`}
+                  style={{ transition: "stroke-dasharray 1.2s cubic-bezier(0.22,1,0.36,1)", filter: "drop-shadow(0 0 6px var(--c-glow))" }} />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center text-xl font-black" style={{ color: "var(--text-primary)" }}>{stepPct}%</div>
             </div>
           </div>
 
-          {/* Progress bar */}
-          <div className="h-2 rounded-full overflow-hidden mb-3" style={{ background: "var(--border-col)" }}>
-            <div className="h-full rounded-full transition-all duration-1000 ease-out"
-              style={{
-                width: `${stepPct}%`,
-                background: stepPct >= 100
-                  ? "linear-gradient(90deg,#00C950,#00FF80)"
-                  : `linear-gradient(90deg,${accents.main},${accents.light},${accents.hl2})`,
-                boxShadow: "0 0 8px var(--c-glow)",
-              }} />
-          </div>
-
-          {/* Sub-stats */}
-          <div className="flex gap-x-4 gap-y-1 flex-wrap text-xs" style={{ color: "var(--text-muted)" }}>
+          <div className="flex gap-x-4 gap-y-1 flex-wrap text-sm mt-4" style={{ color: "var(--text-muted)" }}>
             {today?.distance_km != null && today.distance_km > 0 && (
               <span>📍 <strong style={{ color: "var(--text-primary)" }}>{today.distance_km.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> km</span>
             )}
@@ -313,11 +302,24 @@ export default function Dashboard() {
               <span>⚡ <strong style={{ color: "var(--text-primary)" }}>{today.active_minutes}</strong> min activos</span>
             )}
             {today?.calories != null && (
-              <span>🔥 <strong style={{ color: "var(--text-primary)" }}>{Math.round(today.calories).toLocaleString()}</strong> kcal</span>
+              <span>🔥 <strong style={{ color: "var(--text-primary)" }}>{Math.round(today.calories).toLocaleString("es-ES")}</strong> kcal</span>
             )}
-            {latestHR?.hr_avg && (
-              <span>❤️ <strong style={{ color: "var(--text-primary)" }}>{Math.round(latestHR.hr_avg)}</strong> bpm</span>
-            )}
+          </div>
+
+          <div className="flex gap-2 mt-5">
+            <button onClick={startTraining}
+              className="flex-1 rounded-2xl py-3.5 flex items-center justify-center gap-2 font-black text-base"
+              style={{ background: "var(--c-hl)", color: "#1a1200", boxShadow: "0 10px 26px -10px var(--c-hl)" }}>
+              {training ? <><Play size={18} /> Continuar entreno</> : <><Dumbbell size={18} /> Entrenar</>}
+            </button>
+            <button onClick={() => setShowWeight(true)} aria-label="Registrar peso" title="Registrar peso"
+              className="w-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-primary)" }}>
+              <Scale size={20} />
+            </button>
+            <a href="/activity" aria-label="Ver historial" title="Ver historial"
+              className="w-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-primary)" }}>
+              <ChartLine size={20} />
+            </a>
           </div>
         </div>
 
@@ -420,8 +422,7 @@ export default function Dashboard() {
         {/* ── GOAL RINGS ── */}
         <div className="rounded-2xl lift py-5 px-4 animate-fade-up" style={{
           background: "var(--surface)",
-          border: "1px solid var(--border-glow)",
-          boxShadow: "0 0 20px var(--c-glow)",
+          border: "1px solid var(--border-col)",
           animationDelay: "320ms",
         }}>
           <p className="text-[9px] uppercase tracking-widest text-center mb-4" style={{ color: "var(--text-muted)" }}>
@@ -443,25 +444,6 @@ export default function Dashboard() {
               icon="⭐" label="Calidad"
               value={sScore !== null ? `${sScore}` : "—"} delay={240} />
           </div>
-        </div>
-
-        {/* ── QUICK ACTIONS ── */}
-        <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "360ms" }}>
-          <button onClick={startTraining}
-            className="col-span-2 rounded-2xl py-4 flex items-center justify-center gap-2 font-black text-base transition-all active:scale-95"
-            style={{ background: `linear-gradient(135deg,${accents.main},${accents.light})`, color: "white", boxShadow: "0 0 18px var(--c-glow)" }}>
-            {training ? <><Play size={18} /> Continuar entreno</> : <><Dumbbell size={18} /> Entrenar</>}
-          </button>
-          <button onClick={() => setShowWeight(true)}
-            className="rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold text-sm transition-all active:scale-95"
-            style={{ background: "var(--surface)", border: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
-            <Scale size={16} /> Registrar peso
-          </button>
-          <a href="/activity"
-            className="rounded-2xl py-3.5 flex items-center justify-center gap-2 font-semibold text-sm transition-all active:scale-95"
-            style={{ background: "var(--surface)", border: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
-            <ChartLine size={16} /> Ver historial
-          </a>
         </div>
 
         {/* ── CHARTS ── */}

@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, CalendarClock, FileUp, Landmark, Loader2, Plus, Send, Sparkles } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import LoadingScreen from "@/components/LoadingScreen";
+import MonsterScene from "@/components/launcher/MonsterScenes";
 import { AnimatedEuros, CategoryIcon, Donut, LiquidBar, ReplayOnHover, Ring, chartColors } from "@/components/finance/ui";
 import { useTheme } from "@/lib/theme";
 import { Dashboard, Movement, PERIOD_LABEL, Setup, advisorApi, euros, financeApi, monthName } from "@/lib/finance";
@@ -136,7 +137,7 @@ export default function FinanzasHome() {
     <main className="max-w-3xl mx-auto px-4 py-5 space-y-4">
       {/* hero: the month at a glance */}
       <motion.div className="rounded-3xl p-5 relative overflow-hidden"
-        style={{ background: `linear-gradient(135deg, ${accents.main}, ${accents.light})`, boxShadow: `0 8px 30px ${accents.main}55`, color: "#fff" }}
+        style={{ background: `radial-gradient(90% 120% at 100% 0%, ${accents.light}, transparent 60%), linear-gradient(135deg, ${accents.main}, ${accents.main}DD 60%, #1a0620)`, boxShadow: `0 18px 50px -18px ${accents.main}, inset 0 1px 0 rgba(255,255,255,0.18)`, color: "#fff" }}
         initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -151,19 +152,13 @@ export default function FinanzasHome() {
         </div>
         <div className="flex items-end justify-between gap-3 mt-3">
           <div>
-            <AnimatedEuros value={month.saved} className="text-4xl font-black tabular-nums block" />
+            <AnimatedEuros value={month.saved} className="text-5xl font-black tabular-nums block" />
             <p className="text-[11px] mt-1 flex items-center gap-1 opacity-90">
               {vsPrev != null && (vsPrev > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
               {vsPrev == null ? "Sin datos del mes pasado" : `Gastas ${Math.abs(vsPrev)}% ${vsPrev > 0 ? "más" : "menos"} que el mes pasado a estas alturas`}
             </p>
           </div>
-          <div className="h-14 w-32 shrink-0 opacity-90">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={d.daily.filter(x => x.this != null)} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                <Area dataKey="this" stroke="#fff" strokeWidth={2} fill="rgba(255,255,255,0.22)" dot={false} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <div className="absolute -right-8 top-16 opacity-30 pointer-events-none"><MonsterScene kind="finanzas" size={220} /></div>
         </div>
         <div className="grid grid-cols-3 gap-2 mt-4">
           {[["Gastado", month.spent], ["Ingresos", month.income], ["Saldo total", d.balance]].map(([label, v]) => (
@@ -269,7 +264,7 @@ export default function FinanzasHome() {
           })}
         </div>
         <div className="pt-2 space-y-1.5" style={{ borderTop: "1px solid var(--border-col)" }}>
-          <p className="text-[11px] font-semibold capitalize" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[11px] font-semibold first-letter:uppercase" style={{ color: "var(--text-muted)" }}>
             {new Date(`${dayKey}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}
           </p>
           {dayMoves.length === 0 && <p className="text-sm" style={{ color: "var(--text-muted)" }}>Sin movimientos este día.</p>}

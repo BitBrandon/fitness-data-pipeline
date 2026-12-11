@@ -215,7 +215,7 @@ export default function TrainPage() {
 
         {/* header */}
         <div className="sticky top-12 md:top-0 z-30 -mx-3 px-3 py-2 flex items-center gap-2"
-          style={{ background: "var(--bg)", borderBottom: "1px solid var(--border-col)" }}>
+          style={{ background: "var(--bg-solid)", borderBottom: "1px solid var(--border-col)" }}>
           <div className="flex-1 min-w-0">
             <input value={workout.title} onChange={e => update(w => ({ ...w, title: e.target.value }))}
               className="w-full bg-transparent text-lg font-black outline-none truncate" style={{ color: "var(--text-primary)" }} />

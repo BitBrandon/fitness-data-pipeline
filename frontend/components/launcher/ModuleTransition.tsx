@@ -52,7 +52,7 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
           <motion.div
             key={entry.href}
             className="fixed z-[100] overflow-hidden flex items-center justify-center"
-            style={{ background: `radial-gradient(120% 90% at 50% 40%, ${entry.accent} 0%, var(--bg) 75%)` }}
+            style={{ background: `radial-gradient(120% 90% at 50% 40%, ${entry.accent} 0%, var(--bg-solid) 75%)` }}
             initial={{ ...entry.from, borderRadius: 24 }}
             animate={{ top: 0, left: 0, width: "100vw", height: "100dvh", borderRadius: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.7, ease: "easeOut" } }}

@@ -1,12 +1,12 @@
 "use client";
 // Small animated pieces for Monster Finanzas.
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView } from "motion/react";
+import { motion, useInView } from "motion/react";
 import {
   ArrowLeftRight, Briefcase, Car, CircleDashed, CircleHelp, Gift, HeartPulse, House, Package, PartyPopper,
   PawPrint, PiggyBank, Repeat, Shirt, ShoppingCart, Tag, UtensilsCrossed, type LucideIcon,
 } from "lucide-react";
-import { euros } from "@/lib/finance";
+import NumberFlow from "@number-flow/react";
 
 export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   House, ShoppingCart, UtensilsCrossed, Car, Repeat, PartyPopper, HeartPulse, Shirt, Package, Gift,
@@ -22,15 +22,14 @@ export function CategoryIcon({ icon, size = 16 }: { icon: string | null | undefi
 export function AnimatedEuros({ value, decimals = false, className, style }: {
   value: number; decimals?: boolean; className?: string; style?: React.CSSProperties;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
+  // rolls like an odometer: starts at 0 and moves to the value (and again whenever it changes)
   const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (!inView) return;
-    const controls = animate(0, value, { duration: 1.1, ease: [0.22, 1, 0.36, 1], onUpdate: setShown });
-    return () => controls.stop();
-  }, [inView, value]);
-  return <span ref={ref} className={className} style={style}>{euros(shown, decimals)}</span>;
+  useEffect(() => { const t = setTimeout(() => setShown(value), 150); return () => clearTimeout(t); }, [value]);
+  const d = decimals ? 2 : 0;
+  return (
+    <NumberFlow value={shown} locales="es-ES" className={className} style={style}
+      format={{ style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }} />
+  );
 }
 
 /**

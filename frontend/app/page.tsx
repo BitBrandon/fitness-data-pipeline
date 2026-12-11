@@ -1,15 +1,19 @@
 "use client";
-// Monster App home: pick a module. Monster Fit opens with the card-expands-to-screen animation.
+// Monster App home: a bento of the modules, each with its mascot and a live number.
+// Tapping one opens it with the card-expands-to-screen animation.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowRight, Dumbbell, LogOut, ShoppingCart, Wallet } from "lucide-react";
+import { ArrowUpRight, Dumbbell, LogOut, Plus, ScanBarcode, Utensils, Wallet } from "lucide-react";
 import MonsterLogo from "@/components/MonsterLogo";
 import MonsterScene, { type SceneKind } from "@/components/launcher/MonsterScenes";
 import ThemePicker from "@/components/ThemePicker";
 import { useModuleTransition } from "@/components/launcher/ModuleTransition";
 import { useTheme } from "@/lib/theme";
 import { clock, loadActive, type ActiveWorkout } from "@/lib/training";
+import { nutritionApi } from "@/lib/nutrition";
+import { euros, financeApi, localDate } from "@/lib/finance";
+import { pantryApi } from "@/lib/pantry";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -17,67 +21,38 @@ function greeting(h: number) {
   return h < 6 ? "Buenas noches" : h < 13 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
 }
 
-/** Slow-moving glows in the brand colours + a faint grid. */
-function Backdrop() {
-  return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden>
-      <motion.div className="absolute w-[60vmax] h-[60vmax] rounded-full blur-3xl opacity-30"
-        style={{ background: "radial-gradient(circle, var(--c-main), transparent 65%)", top: "-20vmax", left: "-15vmax" }}
-        animate={{ x: [0, 60, 0], y: [0, 40, 0] }} transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }} />
-      <motion.div className="absolute w-[50vmax] h-[50vmax] rounded-full blur-3xl opacity-25"
-        style={{ background: "radial-gradient(circle, #D7092F, transparent 65%)", bottom: "-20vmax", right: "-15vmax" }}
-        animate={{ x: [0, -50, 0], y: [0, -30, 0] }} transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }} />
-      <div className="absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage: "linear-gradient(var(--text-muted) 1px, transparent 1px), linear-gradient(90deg, var(--text-muted) 1px, transparent 1px)",
-          backgroundSize: "44px 44px",
-          maskImage: "radial-gradient(ellipse at center, black 30%, transparent 75%)",
-        }} />
-    </div>
-  );
-}
-
-/** Big module card: same size and layout for every module, each in its own colour. */
-function ModuleCard({ cardRef, onClick, color, glow, delay, title, tagline, chips, icon, scene, badge, shade = false }: {
-  cardRef: React.RefObject<HTMLButtonElement | null>; onClick: () => void; color: string; glow: string; delay: number;
-  title: string; tagline: string; chips: string[]; icon: (size: number) => React.ReactNode; scene: SceneKind;
-  badge?: React.ReactNode; shade?: boolean;  // shade: darken bright colours so white text stays readable
+/** A module of the home: glass card with a coloured glow, its mascot and one live number. */
+function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, hero = false, stat, statLabel, children }: {
+  cardRef: React.RefObject<HTMLButtonElement | null>; onClick: () => void; color: string; delay: number;
+  title: string; tagline: string; scene: SceneKind; hero?: boolean; stat?: string; statLabel?: string; children?: React.ReactNode;
 }) {
-  const gradient = `linear-gradient(140deg, ${color} 0%, ${color}CC 40%, #14060C 100%)`;
   return (
     <motion.button ref={cardRef} onClick={onClick}
-      className="w-full text-left rounded-3xl p-6 md:p-8 relative overflow-hidden"
-      style={{
-        background: shade ? `linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.42)), ${gradient}` : gradient,
-        border: `1px solid ${color}66`,
-        boxShadow: `0 0 40px ${glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
-      }}
+      className={`relative text-left rounded-[1.9rem] ${hero ? "col-span-2 min-h-[15rem]" : "min-h-[13.5rem]"}`}
       initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.6, ease: EASE }}
-      whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-      <div className="absolute -right-3 -bottom-3 opacity-[0.28] pointer-events-none">
-        <MonsterScene kind={scene} size={230} />
-      </div>
-      <div className="relative">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(0,0,0,0.25)" }}>{icon(30)}</div>
-        <h2 className="mt-4 text-3xl font-black uppercase tracking-[0.15em] text-white"
-          style={{ textShadow: "0 0 10px rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.4)" }}>
-          Monster <span style={{ color: "var(--c-hl)" }}>{title}</span>
-        </h2>
-        <p className="text-sm text-white/85 mt-1">{tagline}</p>
-        <div className="flex flex-wrap gap-1.5 mt-4">
-          {chips.map(t => (
-            <span key={t} className="text-[11px] px-2.5 py-1 rounded-full text-white/90"
-              style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.12)" }}>{t}</span>
-          ))}
-        </div>
-        {badge && (
-          <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: "var(--c-hl)", color: "#111" }}>
-            {badge}
-          </p>
-        )}
-        <span className="mt-6 flex items-center gap-1.5 text-sm font-bold text-white">Entrar <ArrowRight size={16} /></span>
-      </div>
+      transition={{ delay, duration: 0.6, ease: EASE }} whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }}>
+      {hero && <span className="spin-border absolute inset-0 rounded-[1.9rem]" aria-hidden style={{ display: "block" }} />}
+      <span className="absolute rounded-[1.8rem] overflow-hidden block"
+        style={{ inset: hero ? 2 : 0, background: `radial-gradient(120% 90% at 0% 0%, ${color}66 0%, transparent 60%), radial-gradient(90% 70% at 100% 100%, ${color}33 0%, transparent 70%), #0d0814`,
+          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 50px -20px ${color}`, border: hero ? "none" : `1px solid ${color}44` }}>
+        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-80" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} /></span>
+      </span>
+      <span className="relative block p-5 h-full">
+        <span className="flex items-start justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] px-2.5 py-1 rounded-full text-white/90 whitespace-nowrap" style={{ background: "rgba(0,0,0,0.3)" }}>{tagline}</span>
+          {hero && <span className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-white" style={{ background: "rgba(255,255,255,0.14)" }}><ArrowUpRight size={16} /></span>}
+        </span>
+        <span className="block mt-5 text-white" style={{ textShadow: "0 2px 12px rgba(0,0,0,0.55)" }}>
+          <span className={`block font-black leading-none ${hero ? "text-5xl" : "text-[1.7rem]"}`}>{title}</span>
+          {stat && (
+            <span className="block mt-3">
+              <span className={`block font-black tabular-nums leading-none ${hero ? "text-3xl" : "text-2xl"}`} style={{ color: "var(--c-hl)" }}>{stat}</span>
+              <span className="block text-xs text-white/70 mt-1">{statLabel}</span>
+            </span>
+          )}
+          {children}
+        </span>
+      </span>
     </motion.button>
   );
 }
@@ -93,6 +68,10 @@ export default function MonsterAppHome() {
   const [username, setUsername] = useState("");
   const [active, setActive] = useState<ActiveWorkout | null>(null);
   const [now, setNow] = useState(() => new Date());
+  // live numbers (each one is optional: if a module is empty or offline its card just shows the name)
+  const [kcal, setKcal] = useState<{ kcal: number; protein: number } | null>(null);
+  const [spent, setSpent] = useState<number | null>(null);
+  const [toBuy, setToBuy] = useState<number | null>(null);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.replace("/login"); return; }
@@ -100,11 +79,14 @@ export default function MonsterAppHome() {
     setActive(loadActive());
     setReady(true);
     router.prefetch("/dashboard");
-    const t = setInterval(() => setNow(new Date()), 1000);
+    nutritionApi.day(localDate()).then(d => setKcal({ kcal: d.totals.kcal ?? 0, protein: d.totals.protein_g ?? 0 })).catch(() => {});
+    financeApi.dashboard().then(d => setSpent(d.accounts.length ? d.month.spent : null)).catch(() => {});
+    pantryApi.items().then(d => setToBuy(d.items.filter(i => i.on_list && !i.checked).length)).catch(() => {});
+    const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
   }, [router]);
 
-  if (!ready) return <div className="min-h-screen" style={{ background: "var(--bg)" }} />;
+  if (!ready) return <div className="min-h-screen" />;
 
   function open(ref: React.RefObject<HTMLButtonElement | null>, href: string, title: string, accent: string, scene: SceneKind) {
     const r = ref.current?.getBoundingClientRect();
@@ -125,47 +107,64 @@ export default function MonsterAppHome() {
   const date = now.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="min-h-screen relative" style={{ background: "var(--bg)" }}>
-      <Backdrop />
-
+    <div className="min-h-screen relative">
       <div className="relative max-w-3xl mx-auto px-5 pt-6 pb-16">
-        {/* top bar */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <MonsterLogo size={34} />
-            <span className="text-lg font-black uppercase tracking-[0.2em]"
-              style={{ color: "var(--text-primary)", textShadow: "0 0 8px var(--c-main), 0 0 22px var(--c-glow)" }}>
-              Monster <span style={{ color: "var(--c-hl)", textShadow: "0 0 8px var(--c-hl)" }}>App</span>
+            <MonsterLogo size={36} />
+            <span className="text-xl font-black" style={{ color: "var(--text-primary)" }}>
+              Monster<span style={{ color: "var(--c-hl)" }}>App</span>
             </span>
           </div>
-          <div className="flex items-center gap-4" style={{ color: "var(--text-muted)" }}>
-            <ThemePicker />
-            <button onClick={logout} title="Salir"><LogOut size={18} /></button>
+          <div className="flex items-center gap-3 rounded-full px-3 py-1.5 glass" style={{ color: "var(--text-muted)" }}>
+            <ThemePicker compact />
+            <button onClick={logout} title="Salir" aria-label="Salir"><LogOut size={17} /></button>
           </div>
         </header>
 
-        {/* greeting */}
-        <motion.div className="mt-12 mb-8" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}>
-          <p className="text-sm capitalize" style={{ color: "var(--text-muted)" }}>{date}</p>
-          <h1 className="text-3xl md:text-4xl font-black mt-1" style={{ color: "var(--text-primary)" }}>
-            {greeting(now.getHours())}{name && <>, <span style={{ color: "var(--c-hl)" }}>{name}</span></>}
+        <motion.div className="mt-10 mb-7" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
+          <p className="text-sm first-letter:uppercase" style={{ color: "var(--text-muted)" }}>{date}</p>
+          <h1 className="text-[2.6rem] md:text-5xl font-black leading-[1.02] mt-1" style={{ color: "var(--text-primary)" }}>
+            {greeting(now.getHours())}{name && <>,<br /><span style={{ color: "var(--c-hl)" }}>{name}</span></>}
           </h1>
-          <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>¿Qué abrimos hoy?</p>
         </motion.div>
 
-        <div className="space-y-4">
-          <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} glow={accents.glow} delay={0.1}
-            title="Fit" tagline="Salud, entrenos y comidas" chips={["Entrenos", "Comidas", "Sueño", "Pulso", "Cuerpo"]}
-            icon={size => <MonsterLogo size={size} />} scene="fit"
-            badge={active ? <><Dumbbell size={13} />{active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}</> : null} />
-          <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} glow={accents.glow} delay={0.18}
-            title="Finanzas" tagline="Gastos, ahorro y suscripciones, en pareja" chips={["Resumen", "Movimientos", "Suscripciones", "Ahorro"]}
-            icon={size => <Wallet size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} scene="finanzas" />
-          <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} glow={accents.glow} delay={0.26} shade
-            title="Compra" tagline="Lo que falta y lo que hay en casa" chips={["Lista", "Despensa", "Se descuenta al comer"]}
-            icon={size => <ShoppingCart size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} scene="compra" />
+        <div className="grid grid-cols-2 gap-3.5">
+          <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} delay={0.1} hero scene="fit"
+            title="Monster Fit" tagline="Salud y entrenos"
+            stat={kcal ? `${Math.round(kcal.kcal).toLocaleString("es-ES")} kcal` : undefined}
+            statLabel={kcal ? `comidas de hoy · ${Math.round(kcal.protein)} g de proteína` : undefined}>
+            {active && (
+              <span className="inline-flex items-center gap-1.5 mt-3 text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: "var(--c-hl)", color: "#111" }}>
+                <Dumbbell size={13} />{active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}
+              </span>
+            )}
+          </ModuleCard>
+          <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} delay={0.18} scene="finanzas"
+            title="Finanzas" tagline="En pareja"
+            stat={spent != null ? euros(spent, false) : undefined} statLabel={spent != null ? "gastado este mes" : undefined} />
+          <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} delay={0.26} scene="compra"
+            title="Compra" tagline="Y despensa"
+            stat={toBuy != null ? String(toBuy) : undefined} statLabel={toBuy != null ? (toBuy === 1 ? "cosa por comprar" : "cosas por comprar") : undefined} />
         </div>
+
+        <motion.div className="mt-7" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.6, ease: EASE }}>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] mb-3" style={{ color: "var(--text-muted)" }}>Atajos</p>
+          <div className="flex gap-2.5 overflow-x-auto -mx-5 px-5 pb-1">
+            {[
+              { label: "Apuntar comida", icon: <Utensils size={16} />, href: "/meals" },
+              { label: "Empezar entreno", icon: <Dumbbell size={16} />, href: "/workouts" },
+              { label: "Nuevo gasto", icon: <Wallet size={16} />, href: "/finanzas/movimientos?nuevo=1" },
+              { label: "Escanear producto", icon: <ScanBarcode size={16} />, href: "/compra" },
+              { label: "Añadir a la lista", icon: <Plus size={16} />, href: "/compra" },
+            ].map(a => (
+              <button key={a.label} onClick={() => router.push(a.href)} className="glass shrink-0 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
+                style={{ color: "var(--text-primary)" }}>
+                <span style={{ color: "var(--c-hl)" }}>{a.icon}</span>{a.label}
+              </button>
+            ))}
+          </div>
+        </motion.div>
       </div>
     </div>
   );

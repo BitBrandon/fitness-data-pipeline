@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/lib/theme";
 import { SettingsProvider } from "@/lib/settings";
 import { ModuleTransitionProvider } from "@/components/launcher/ModuleTransition";
 import AppToaster from "@/components/AppToaster";
 
-const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+// Display font with character (titles, big numbers) + a friendly, readable body font
+const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], axes: ["opsz"] });
+const body = Instrument_Sans({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Monster App",
@@ -22,8 +24,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${geist.variable} h-full`} data-theme="dark">
+    <html lang="es" className={`${display.variable} ${body.variable} h-full`} data-theme="dark">
       <body className="min-h-full">
+        <div className="app-bg" aria-hidden />
         <ThemeProvider><SettingsProvider><ModuleTransitionProvider>{children}</ModuleTransitionProvider><AppToaster /></SettingsProvider></ThemeProvider>
       </body>
     </html>

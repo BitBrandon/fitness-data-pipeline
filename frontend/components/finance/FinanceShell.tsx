@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowLeftRight, Landmark, LayoutDashboard, LogOut, PiggyBank, Repeat, type LucideIcon } from "lucide-react";
+import Dock from "@/components/Dock";
 import BackToApp from "@/components/launcher/BackToApp";
 import MonsterLogo from "@/components/MonsterLogo";
 import ThemePicker from "@/components/ThemePicker";
@@ -82,15 +83,7 @@ export default function FinanceShell({ children }: { children: React.ReactNode }
           <button onClick={logout} title="Salir" style={{ color: "#FF3B30" }}><LogOut size={17} /></button>
         </div>
       </header>
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
-        style={{ background: "var(--bg-nav)", borderTop: "1px solid var(--border-col)" }}>
-        {SECTIONS.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} replace className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-semibold"
-            style={{ color: active(href) ? "var(--c-hl)" : "var(--text-muted)" }}>
-            <Icon size={20} /> {label}
-          </Link>
-        ))}
-      </nav>
+      <Dock items={SECTIONS.map(({ href, label, Icon }) => ({ key: href, label, href, active: active(href), icon: <Icon size={21} /> }))} />
 
       <motion.div className="md:pl-56 pt-12 md:pt-0 pb-24 md:pb-0"
         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>

@@ -347,7 +347,7 @@ export default function CompraPage() {
 
       {tab === "lista" && inCart.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-30 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
-          style={{ background: "linear-gradient(transparent, var(--bg) 35%)" }}>
+          style={{ background: "linear-gradient(transparent, var(--bg-solid) 35%)" }}>
           <button onClick={() => setFinishOpen(true)} className="max-w-2xl mx-auto w-full py-4 rounded-2xl text-base font-black flex items-center justify-center gap-2"
             style={{ background: "linear-gradient(135deg,#00A843,#00C950)", color: "#fff", boxShadow: "0 0 20px rgba(0,201,80,0.35)" }}>
             <Check size={18} /> Terminar compra · {inCart.length} a la despensa

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { login, api } from "@/lib/api";
-import MonsterLogo from "@/components/MonsterLogo";
+import MonsterScene from "@/components/launcher/MonsterScenes";
 import { useTheme } from "@/lib/theme";
 
 export default function LoginPage() {
@@ -31,7 +31,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: "var(--bg)" }}>
+    <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden" style={{ background: "var(--bg)" }}>
       {/* ambient glow blobs */}
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full blur-[100px] pointer-events-none opacity-[0.07]"
         style={{ background: "var(--c-main)" }} />
@@ -50,25 +50,12 @@ export default function LoginPage() {
 
       <div className="relative w-full max-w-sm">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-3 mb-3">
-            <MonsterLogo size={44} />
-            <div className="text-left">
-              <span
-                className="block text-2xl font-black uppercase tracking-widest leading-none"
-                style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main), 0 0 14px var(--c-main), 0 0 28px var(--c-light), 0 0 50px var(--c-glow)" }}
-              >
-                Monster
-              </span>
-              <span
-                className="block text-sm font-black uppercase tracking-[0.35em] leading-none"
-                style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl), 0 0 14px var(--c-glow)" }}
-              >
-                Fit
-              </span>
-            </div>
-          </div>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>Tu dashboard de salud personal</p>
+        <div className="text-center mb-7">
+          <div className="mx-auto -mb-2 w-fit"><MonsterScene kind="fit" size={230} /></div>
+          <h1 className="text-5xl font-black leading-none" style={{ color: "var(--text-primary)" }}>
+            Monster<span style={{ color: "var(--c-hl)" }}>App</span>
+          </h1>
+          <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>Salud, dinero y casa, en un solo sitio</p>
         </div>
 
         {/* Card with LED glow */}

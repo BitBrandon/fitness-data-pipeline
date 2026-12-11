@@ -17,7 +17,7 @@ const HINTS: Record<string, string> = {
   "/body":       "Evolución de tu peso. Verde = bajando, rojo = subiendo respecto al inicio.",
 };
 
-const POS_KEY = "botguide_pos_v3";
+const POS_KEY = "botguide_pos_v4";
 const AVT     = 40;
 const MARGIN  = 8;
 
@@ -25,7 +25,9 @@ type Pos = { x: number; y: number };
 
 function defaultPos(): Pos {
   if (typeof window === "undefined") return { x: 0, y: 56 };
-  return { x: window.innerWidth - AVT - MARGIN, y: 56 };
+  // phone: above the floating bar at the bottom (so it does not cover titles or buttons at the top)
+  const phone = window.innerWidth < 768;
+  return { x: window.innerWidth - AVT - MARGIN, y: phone ? window.innerHeight - 160 : 56 };
 }
 
 function loadPos(): Pos | null {

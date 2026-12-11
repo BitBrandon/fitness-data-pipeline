@@ -9,14 +9,16 @@
 
 /* Dark theme (default) */
 :root, [data-theme="dark"] {
-  --bg:           #0A0A0A;
-  --bg-nav:       #0D0D0D;
-  --surface:      #111111;
-  --surface-2:    #1C1C1C;
-  --border-col:   #2E2E2E;
+  --bg: transparent;       /* the page shows the aurora behind */
+  --bg-solid:     #0B0712;
+  --aurora:       1;
+  --bg-nav:       #0F0A18;
+  --surface:      #151021;
+  --surface-2:    #1F1730;
+  --border-col:   #2A2040;
   --border-glow:  #3a003a;
   --text-primary: #F5F5F5;
-  --text-muted:   #6B6B6B;
+  --text-muted:   #8F85A6;
   --chart-grid:   #2E2E2E;
   --chart-tick:   #6B6B6B;
   --tooltip-bg:   #1C1C1C;
@@ -34,14 +36,16 @@
 
 /* Light theme */
 [data-theme="light"] {
-  --bg:           #F3F4F6;
+  --bg: transparent;       /* the page shows the aurora behind */
+  --bg-solid:     #F4F1F8;
+  --aurora:       0.35;
   --bg-nav:       #FFFFFF;
   --surface:      #FFFFFF;
-  --surface-2:    #F3F4F6;
-  --border-col:   #E5E7EB;
+  --surface-2:    #F1EDF6;
+  --border-col:   #E4DDEC;
   --border-glow:  #F0D0E8;
   --text-primary: #111827;
-  --text-muted:   #6B7280;
+  --text-muted:   #6B6478;
   --chart-grid:   #E5E7EB;
   --chart-tick:   #9CA3AF;
   --tooltip-bg:   #FFFFFF;
@@ -59,14 +63,16 @@
 
 /* Red theme: black + red, fuchsia highlight */
 [data-theme="rojo"] {
-  --bg:           #070506;
-  --bg-nav:       #0B0708;
-  --surface:      #120C0D;
-  --surface-2:    #1D1214;
+  --bg: transparent;       /* the page shows the aurora behind */
+  --bg-solid:     #080506;
+  --aurora:       1;
+  --bg-nav:       #0C0708;
+  --surface:      #130C0E;
+  --surface-2:    #1E1215;
   --border-col:   #33191D;
   --border-glow:  #4A0A16;
   --text-primary: #F7F1F2;
-  --text-muted:   #8A6A70;
+  --text-muted:   #93747A;
   --chart-grid:   #2A1518;
   --chart-tick:   #8A6A70;
   --tooltip-bg:   #1D1214;
@@ -83,14 +89,16 @@
 
 /* Sakura theme — pinks on black (a light pink background was hard to read) */
 [data-theme="sakura"] {
-  --bg:           #0B0609;
-  --bg-nav:       #10080C;
-  --surface:      #170B11;
-  --surface-2:    #22111A;
+  --bg: transparent;       /* the page shows the aurora behind */
+  --bg-solid:     #0C060A;
+  --aurora:       1;
+  --bg-nav:       #11080D;
+  --surface:      #180B12;
+  --surface-2:    #24121C;
   --border-col:   #3A1A2A;
   --border-glow:  #5A1A3A;
   --text-primary: #FBEFF5;
-  --text-muted:   #9B7088;
+  --text-muted:   #A67B93;
   --chart-grid:   #2A1520;
   --chart-tick:   #9B7088;
   --tooltip-bg:   #22111A;
@@ -105,11 +113,82 @@
   --c-active-brd: rgba(194,24,91,0.40);
 }
 
+html { background: var(--bg-solid); overflow-x: clip; }
 body {
-  background: var(--bg);
+  background: var(--bg-solid);
   color: var(--text-primary);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 0;
+}
+::selection { background: var(--c-main); color: #fff; }
+
+/* ── Design system: aurora, grain, surfaces, type ───────────────────────────── */
+
+/* the page background: soft coloured light + fine grain (static: costs nothing while scrolling) */
+.app-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.app-bg::before {
+  content: ""; position: absolute; inset: 0; opacity: var(--aurora, 1);
+  background:
+    radial-gradient(55vmax 45vmax at 6% -8%, color-mix(in srgb, var(--c-main) 42%, transparent), transparent 62%),
+    radial-gradient(48vmax 42vmax at 108% 14%, color-mix(in srgb, var(--c-light) 24%, transparent), transparent 62%),
+    radial-gradient(60vmax 40vmax at 40% 118%, color-mix(in srgb, var(--c-hl) 9%, transparent), transparent 60%);
+}
+.app-bg::after {
+  content: ""; position: absolute; inset: 0; opacity: 0.07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+[data-theme="light"] .app-bg::after { opacity: 0.04; mix-blend-mode: multiply; }
+
+/* cards: a soft light from the top + inner highlight instead of a flat box with a hard border */
+[style*="background:var(--surface)"], [style*="background: var(--surface)"] {
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 55%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07), 0 10px 28px -14px rgba(0,0,0,0.65);
+  border-color: color-mix(in srgb, var(--border-col) 70%, transparent) !important;
+}
+[data-theme="light"] [style*="background:var(--surface)"], [data-theme="light"] [style*="background: var(--surface)"] {
+  background-image: none !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,1) inset, 0 8px 24px -12px rgba(80,40,110,0.18);
+}
+
+/* floating glass: dock, headers, sheets */
+.glass {
+  background: color-mix(in srgb, var(--bg-nav) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  box-shadow: 0 12px 40px -10px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--bg-nav); }
+}
+header[class*="sticky"], header[class*="fixed"] {
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  background: color-mix(in srgb, var(--bg-nav) 78%, transparent) !important;
+}
+
+/* rounder everything */
+.rounded-xl { border-radius: 1rem; }
+.rounded-2xl { border-radius: 1.4rem; }
+.rounded-3xl { border-radius: 1.9rem; }
+
+/* type: characterful titles and numbers, calmer labels */
+h1, h2, h3, .font-black, .font-display { font-family: var(--font-display), var(--font-body), sans-serif; letter-spacing: -0.015em; }
+.font-black { font-weight: 800; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+[class*="text-[9px]"] { font-size: 0.72rem !important; }
+[class*="text-[10px]"] { font-size: 0.76rem !important; }
+[class*="text-[11px]"] { font-size: 0.8rem !important; }
+.uppercase[class*="tracking-"] { letter-spacing: 0.11em !important; font-weight: 700; }
+/* wordmarks ("MONSTER FIT" in neon capitals) → clean display type */
+.font-black.uppercase[class*="tracking-"] { text-transform: none; letter-spacing: -0.02em !important; text-shadow: none !important; font-weight: 800; }
+
+/* press feedback on anything tappable */
+button, a { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active { transform: scale(0.97); }
+button { transition: transform 120ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 /* Custom scrollbar */
@@ -208,3 +287,9 @@ body {
 /* charts: no white focus box / tap flash around them when clicked */
 .recharts-wrapper, .recharts-wrapper *, .recharts-surface, .recharts-surface * { outline: none !important; -webkit-tap-highlight-color: transparent; }
 .recharts-wrapper svg:focus, .recharts-wrapper svg *:focus, .recharts-wrapper:focus { outline: none !important; }
+
+/* a light that travels around the border of the hero card */
+@property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.spin-border { background: conic-gradient(from var(--angle), transparent 0 45%, var(--c-light) 70%, var(--c-hl) 90%, transparent 100%); animation: spin-angle 7s linear infinite; }
+@keyframes spin-angle { to { --angle: 360deg; } }
+

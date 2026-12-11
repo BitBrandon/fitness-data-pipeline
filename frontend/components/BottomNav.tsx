@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Ellipsis, RefreshCw, Settings, X } from "lucide-react";
 import { SectionIcon } from "./icons";
+import Dock from "./Dock";
 import { useSettings } from "@/lib/settings";
 
 const MAIN = ["/dashboard", "/workouts", "/meals", "/body"];
@@ -25,19 +26,10 @@ export default function BottomNav({ onSync }: { onSync: () => void }) {
 
   return (
     <div className="md:hidden">
-      <nav className="fixed bottom-0 left-0 right-0 z-30 flex px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
-        style={{ background: "var(--bg-nav)", borderTop: "1px solid var(--border-col)" }}>
-        {main.map(s => (
-          <Link key={s.href} href={s.href} replace className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold"
-            style={{ color: isActive(s.href) ? "var(--c-hl)" : "var(--text-muted)" }}>
-            <SectionIcon href={s.href} size={21} /> {s.label}
-          </Link>
-        ))}
-        <button onClick={() => setMore(true)} className="flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold"
-          style={{ color: moreActive ? "var(--c-hl)" : "var(--text-muted)" }}>
-          <Ellipsis size={21} /> Más
-        </button>
-      </nav>
+      <Dock items={[
+        ...main.map(s => ({ key: s.href, label: s.label, href: s.href, active: isActive(s.href), icon: <SectionIcon href={s.href} size={21} /> })),
+        { key: "more", label: "Más", active: moreActive || more, onClick: () => setMore(true), icon: <Ellipsis size={21} /> },
+      ]} />
 
       <AnimatePresence>
         {more && (

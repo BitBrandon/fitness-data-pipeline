@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowRight, Dumbbell, LogOut, ShoppingCart, Wallet } from "lucide-react";
 import MonsterLogo from "@/components/MonsterLogo";
+import MonsterScene, { type SceneKind } from "@/components/launcher/MonsterScenes";
 import ThemePicker from "@/components/ThemePicker";
 import { useModuleTransition } from "@/components/launcher/ModuleTransition";
 import { useTheme } from "@/lib/theme";
@@ -37,9 +38,9 @@ function Backdrop() {
 }
 
 /** Big module card: same size and layout for every module, each in its own colour. */
-function ModuleCard({ cardRef, onClick, color, glow, delay, title, tagline, chips, icon, badge, shade = false }: {
+function ModuleCard({ cardRef, onClick, color, glow, delay, title, tagline, chips, icon, scene, badge, shade = false }: {
   cardRef: React.RefObject<HTMLButtonElement | null>; onClick: () => void; color: string; glow: string; delay: number;
-  title: string; tagline: string; chips: string[]; icon: (size: number) => React.ReactNode;
+  title: string; tagline: string; chips: string[]; icon: (size: number) => React.ReactNode; scene: SceneKind;
   badge?: React.ReactNode; shade?: boolean;  // shade: darken bright colours so white text stays readable
 }) {
   const gradient = `linear-gradient(140deg, ${color} 0%, ${color}CC 40%, #14060C 100%)`;
@@ -54,10 +55,9 @@ function ModuleCard({ cardRef, onClick, color, glow, delay, title, tagline, chip
       initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.6, ease: EASE }}
       whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-      <motion.div className="absolute -right-6 -bottom-8 opacity-25"
-        animate={{ y: [0, -8, 0], rotate: [0, -3, 0] }} transition={{ duration: 5 + delay * 4, repeat: Infinity, ease: "easeInOut" }}>
-        {icon(180)}
-      </motion.div>
+      <div className="absolute -right-3 -bottom-3 opacity-[0.28] pointer-events-none">
+        <MonsterScene kind={scene} size={230} />
+      </div>
       <div className="relative">
         <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(0,0,0,0.25)" }}>{icon(30)}</div>
         <h2 className="mt-4 text-3xl font-black uppercase tracking-[0.15em] text-white"
@@ -106,14 +106,14 @@ export default function MonsterAppHome() {
 
   if (!ready) return <div className="min-h-screen" style={{ background: "var(--bg)" }} />;
 
-  function open(ref: React.RefObject<HTMLButtonElement | null>, href: string, title: string, accent: string) {
+  function open(ref: React.RefObject<HTMLButtonElement | null>, href: string, title: string, accent: string, scene: SceneKind) {
     const r = ref.current?.getBoundingClientRect();
     if (!r) { router.push(href); return; }
-    enter({ href, title, accent, from: { top: r.top, left: r.left, width: r.width, height: r.height } });
+    enter({ href, title, accent, scene, from: { top: r.top, left: r.left, width: r.width, height: r.height } });
   }
-  const openFit = () => open(fitRef, "/dashboard", "Monster Fit", accents.main);
-  const openFinanzas = () => open(finRef, "/finanzas", "Monster Finanzas", accents.light);
-  const openCompra = () => open(shopRef, "/compra", "Lista de la compra", accents.hl2);
+  const openFit = () => open(fitRef, "/dashboard", "Monster Fit", accents.main, "fit");
+  const openFinanzas = () => open(finRef, "/finanzas", "Monster Finanzas", accents.light, "finanzas");
+  const openCompra = () => open(shopRef, "/compra", "Lista de la compra", accents.hl2, "compra");
 
   function logout() {
     localStorage.removeItem("token");
@@ -157,14 +157,14 @@ export default function MonsterAppHome() {
         <div className="space-y-4">
           <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} glow={accents.glow} delay={0.1}
             title="Fit" tagline="Salud, entrenos y comidas" chips={["Entrenos", "Comidas", "Sueño", "Pulso", "Cuerpo"]}
-            icon={size => <MonsterLogo size={size} />}
+            icon={size => <MonsterLogo size={size} />} scene="fit"
             badge={active ? <><Dumbbell size={13} />{active.editing ? "Editando un entreno" : `Entreno en curso · ${clock((now.getTime() - new Date(active.started_at).getTime()) / 1000)}`}</> : null} />
           <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} glow={accents.glow} delay={0.18}
             title="Finanzas" tagline="Gastos, ahorro y suscripciones, en pareja" chips={["Resumen", "Movimientos", "Suscripciones", "Ahorro"]}
-            icon={size => <Wallet size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} />
+            icon={size => <Wallet size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} scene="finanzas" />
           <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} glow={accents.glow} delay={0.26} shade
             title="Compra" tagline="Lo que falta y lo que hay en casa" chips={["Lista", "Despensa", "Se descuenta al comer"]}
-            icon={size => <ShoppingCart size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} />
+            icon={size => <ShoppingCart size={size} strokeWidth={size > 100 ? 1.2 : 2} className="text-white" />} scene="compra" />
         </div>
       </div>
     </div>

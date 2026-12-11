@@ -204,3 +204,7 @@ body {
 @media (max-width: 767px) {
   html { font-size: 17.5px; }
 }
+
+/* charts: no white focus box / tap flash around them when clicked */
+.recharts-wrapper, .recharts-wrapper *, .recharts-surface, .recharts-surface * { outline: none !important; -webkit-tap-highlight-color: transparent; }
+.recharts-wrapper svg:focus, .recharts-wrapper svg *:focus, .recharts-wrapper:focus { outline: none !important; }

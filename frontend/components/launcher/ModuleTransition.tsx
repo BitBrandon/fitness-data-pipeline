@@ -5,10 +5,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import MonsterLogo from "@/components/MonsterLogo";
+import MonsterScene, { type SceneKind } from "@/components/launcher/MonsterScenes";
 
 type Rect = { top: number; left: number; width: number; height: number };
-type Entry = { href: string; title: string; accent: string; from: Rect };
+type Entry = { href: string; title: string; accent: string; scene: SceneKind; from: Rect };
 type Phase = "grow" | "wait" | "reveal";
 
 const Ctx = createContext<{ enter: (e: Entry) => void }>({ enter: () => {} });
@@ -64,9 +64,7 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
             <motion.div className="flex flex-col items-center gap-3"
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.3, duration: 0.7, ease: EASE }}>
-              <motion.div animate={{ rotate: [0, -6, 6, 0] }} transition={{ delay: 0.8, duration: 0.7 }}>
-                <MonsterLogo size={88} />
-              </motion.div>
+              <MonsterScene kind={entry.scene} size={260} />
               <span className="text-2xl font-black uppercase tracking-[0.25em] text-white"
                 style={{ textShadow: "0 0 10px var(--c-main), 0 0 30px var(--c-glow)" }}>
                 {entry.title}

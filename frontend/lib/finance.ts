@@ -95,6 +95,11 @@ const put = <T>(path: string, body: unknown) => send<T>("PUT", path, JSON.string
 const del = (path: string) => send<{ deleted: string }>("DELETE", path);
 const id = (s: string) => encodeURIComponent(s);
 
+export const advisorApi = {
+  insights: () => get<{ response: string }>("/ai/finance/insights", 60_000),
+  ask: (question: string) => send<{ response: string }>("POST", "/ai/finance/chat", JSON.stringify({ question })),
+};
+
 export const financeApi = {
   dashboard: () => get<Dashboard>("/finance/dashboard", 20_000),
   setup: () => get<Setup>("/finance/setup"),

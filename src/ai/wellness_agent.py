@@ -6,11 +6,12 @@ from src.api.llm_client import chat
 
 SYSTEM_PROMPT = """
 Eres el asistente personal de salud y fitness de Monster Fit.
-Tu usuario es una persona real que lleva un seguimiento de su actividad, sueño, entrenos, peso y pulso.
+Tu usuario es una persona real que lleva un seguimiento de su actividad, sueño, entrenos, peso, pulso y comidas.
 Habla siempre en español, en tono cercano y motivador pero directo.
 Basate ÚNICAMENTE en los datos que se te proporcionan. No inventes cifras.
 Cuando des consejos, sé concreto y práctico. Máximo 3-4 frases por respuesta.
-Si el usuario hace una pregunta fuera de sus datos de salud, redirige amablemente al tema de fitness.
+Si te piden ideas de comidas, propón platos sencillos usando preferentemente lo que hay en su despensa y ajustados a lo que le falta del día (sobre todo proteína). Si algo no está en los datos, dilo en vez de suponerlo. No conoces sus objetivos de calorías o proteína: si das una cifra de referencia, di que es orientativa.
+Si el usuario hace una pregunta fuera de sus datos de salud o comida, redirige amablemente al tema de fitness.
 """.strip()
 
 def _get_user_rows(table: str, username: str) -> list[dict]:
@@ -22,6 +23,47 @@ def _get_user_rows(table: str, username: str) -> list[dict]:
 def _last_n(rows: list[dict], n: int, date_key: str = "date") -> list[dict]:
     sorted_rows = sorted(rows, key=lambda r: str(r.get(date_key, "")))
     return sorted_rows[-n:]
+
+def _nutrition_block(username: str) -> list[str]:
+    """Meals: today so far and the last week's averages (days without entries are days not logged)."""
+    from src.nutrition import service as nutrition
+    lines = []
+    try:
+        today = nutrition.day(username, nutrition.today())
+        week = nutrition.weekly(username)
+    except Exception:
+        return lines
+    t = today["totals"]
+    lines.append("\nCOMIDAS:")
+    if t["kcal"]:
+        lines.append(f"  Hoy hasta ahora: {int(t['kcal'])} kcal, {int(t['protein_g'])} g proteína, "
+                     f"{int(t['carbs_g'])} g hidratos, {int(t['fat_g'])} g grasa")
+        for meal, entries in today["meals"].items():
+            if entries:
+                lines.append(f"  - {meal}: " + ", ".join(f"{e['name']} ({int(e['kcal'])} kcal)" for e in entries))
+    else:
+        lines.append("  Hoy aún no ha apuntado comidas.")
+    s = week["this_week"]
+    if s and s.get("days_logged"):
+        lines.append(f"  Últimos 7 días (días apuntados: {s['days_logged']}): media {int(s['avg_kcal'])} kcal y {int(s['avg_protein_g'])} g de proteína al día")
+    change = week["weight"]["change_vs_week_ago"]
+    if change is not None:
+        lines.append(f"  Peso frente a hace una semana: {'+' if change > 0 else ''}{change} kg")
+    return lines
+
+
+def _pantry_block(username: str) -> list[str]:
+    """What is at home, so meal ideas can use it (names only, no prices)."""
+    from src.pantry import service as pantry
+    from src.storage import finance as households
+    try:
+        items = [i for i in pantry.list_items(households.household_of(username)) if i["quantity"] > 0]
+    except Exception:
+        return []
+    if not items:
+        return []
+    return ["\nDESPENSA (lo que hay en casa):", "  " + ", ".join(f"{i['name']} ({i['quantity']:g} {i['unit']})" for i in items[:60])]
+
 
 def build_context(username: str) -> str:
     """Fetch recent data for a user and format it as a readable summary."""
@@ -94,6 +136,8 @@ def build_context(username: str) -> str:
         lines.append(f"  Sesiones recientes: {len(unique_dates)} días con entreno")
         lines.append(f"  Ejercicios trabajados: {', '.join(exercises)}")
 
+    lines += _nutrition_block(username)
+    lines += _pantry_block(username)
     return "\n".join(lines)
 
 

@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowDownRight, ArrowUpRight, CalendarClock, FileUp, Landmark, Plus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CalendarClock, FileUp, Landmark, Loader2, Plus, Send, Sparkles } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import LoadingScreen from "@/components/LoadingScreen";
 import { AnimatedEuros, CategoryIcon, Donut, LiquidBar, ReplayOnHover, Ring, chartColors } from "@/components/finance/ui";
 import { useTheme } from "@/lib/theme";
-import { Dashboard, Movement, PERIOD_LABEL, Setup, euros, financeApi, monthName } from "@/lib/finance";
+import { Dashboard, Movement, PERIOD_LABEL, Setup, advisorApi, euros, financeApi, monthName } from "@/lib/finance";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
@@ -24,6 +24,38 @@ function Section({ title, action, children, delay = 0 }: { title: string; action
       </div>
       {children}
     </motion.section>
+  );
+}
+
+/** Money advisor: one tap for an analysis of the month, or ask anything about your numbers. */
+function Advisor() {
+  const { accents } = useTheme();
+  const [text, setText] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  async function run(call: () => Promise<{ response: string }>) {
+    setLoading(true); setError("");
+    try { setAnswer((await call()).response); } catch { setError("El asesor no ha podido responder ahora mismo."); }
+    finally { setLoading(false); }
+  }
+  return (
+    <Section title="Asesor de dinero" delay={0.15}>
+      <button onClick={() => run(advisorApi.insights)} disabled={loading}
+        className="w-full py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+        style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}>
+        {loading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} style={{ color: accents.hl }} />} Analizar mi mes
+      </button>
+      <div className="flex gap-2">
+        <input value={text} onChange={e => setText(e.target.value)} placeholder="¿En qué puedo ahorrar?…" aria-label="Pregunta al asesor"
+          onKeyDown={e => { if (e.key === "Enter" && text.trim() && !loading) { const q = text.trim(); setText(""); run(() => advisorApi.ask(q)); } }}
+          className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-base outline-none" style={{ background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" }} />
+        <button onClick={() => { const q = text.trim(); if (q) { setText(""); run(() => advisorApi.ask(q)); } }} disabled={!text.trim() || loading}
+          className="px-3 rounded-xl disabled:opacity-40" style={{ background: accents.main, color: "#fff" }} aria-label="Preguntar"><Send size={16} /></button>
+      </div>
+      {error && <p className="text-xs" style={{ color: "#FF3B30" }}>{error}</p>}
+      {answer && <p className="text-sm whitespace-pre-line leading-relaxed" style={{ color: "var(--text-primary)" }}>{answer.replace(/\*\*/g, "")}</p>}
+    </Section>
   );
 }
 
@@ -166,6 +198,8 @@ export default function FinanzasHome() {
           </p>
         )}
       </Section>
+
+      <Advisor />
 
       {/* goals as cards */}
       {d.goals.length > 0 && (

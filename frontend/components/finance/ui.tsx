@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView } from "motion/react";
 import {
   ArrowLeftRight, Briefcase, Car, CircleDashed, CircleHelp, Gift, HeartPulse, House, Package, PartyPopper,
-  PiggyBank, Repeat, Shirt, ShoppingCart, Tag, UtensilsCrossed, type LucideIcon,
+  PawPrint, PiggyBank, Repeat, Shirt, ShoppingCart, Tag, UtensilsCrossed, type LucideIcon,
 } from "lucide-react";
 import { euros } from "@/lib/finance";
 
 export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   House, ShoppingCart, UtensilsCrossed, Car, Repeat, PartyPopper, HeartPulse, Shirt, Package, Gift,
-  CircleDashed, Briefcase, PiggyBank, ArrowLeftRight, Tag, CircleHelp,
+  CircleDashed, Briefcase, PiggyBank, ArrowLeftRight, Tag, CircleHelp, PawPrint,
 };
 
 export function CategoryIcon({ icon, size = 16 }: { icon: string | null | undefined; size?: number }) {
@@ -82,3 +82,58 @@ export function ReplayOnHover({ children, className, style }: {
     </div>
   );
 }
+
+/** Donut of values (category shares): segments draw in one after another. */
+export function Donut({ segments, size = 190, thickness = 26, children }: {
+  segments: { key: string; value: number; color: string }[]; size?: number; thickness?: number; children?: React.ReactNode;
+}) {
+  const ref = useRef<SVGSVGElement>(null);
+  const inView = useInView(ref, { once: true });
+  const r = (size - thickness) / 2, C = 2 * Math.PI * r;
+  const total = segments.reduce((a, b) => a + b.value, 0) || 1;
+  const gap = segments.length > 1 ? 3 : 0; // small gap between segments
+  let start = 0;
+  return (
+    <div className="relative mx-auto" style={{ width: size, height: size }}>
+      <svg ref={ref} width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={thickness} />
+        {segments.map((sg, i) => {
+          const len = Math.max((sg.value / total) * C - gap, 0.5), offset = -start;
+          start += (sg.value / total) * C;
+          return (
+            <motion.circle key={sg.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={sg.color} strokeWidth={thickness}
+              strokeLinecap="butt" strokeDashoffset={offset}
+              initial={{ strokeDasharray: `0 ${C}` }}
+              animate={{ strokeDasharray: inView ? `${len} ${C - len}` : `0 ${C}` }}
+              transition={{ duration: 0.9, delay: 0.1 + i * 0.07, ease: [0.22, 1, 0.36, 1] }} />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8">{children}</div>
+    </div>
+  );
+}
+
+/** Small progress ring with a label inside (savings goals). */
+export function Ring({ value, max, color, size = 64, children }: {
+  value: number; max: number; color: string; size?: number; children?: React.ReactNode;
+}) {
+  const ref = useRef<SVGSVGElement>(null);
+  const inView = useInView(ref, { once: true });
+  const t = 7, r = (size - t) / 2, C = 2 * Math.PI * r, pct = max > 0 ? Math.min(value / max, 1) : 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg ref={ref} width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={t} />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={t} strokeLinecap="round"
+          initial={{ strokeDasharray: `0 ${C}` }} animate={{ strokeDasharray: inView ? `${pct * C} ${C}` : `0 ${C}` }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center text-[11px] font-black" style={{ color: "var(--text-primary)" }}>{children}</div>
+    </div>
+  );
+}
+
+/** Colours for category charts: the theme's own accents first, then distinct hues. */
+export const chartColors = (a: { main: string; light: string; hl: string; hl2: string }) =>
+  [a.main, a.hl, a.light, a.hl2, "#8B5CF6", "#06B6D4", "#22C55E", "#F59E0B", "#EC4899", "#64748B"];

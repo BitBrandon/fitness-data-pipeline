@@ -203,10 +203,13 @@ function MovementSheet({ value, setup, onClose, onSaved }: {
           </button>
         ))}
       </div>
-      <Field label="Importe (€)">
-        <input autoFocus value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00"
-          className={inputClass + " text-2xl font-black"} style={inputStyle} />
-      </Field>
+      <div className="rounded-2xl p-3 text-center" style={{ background: "var(--surface-2)" }}>
+        <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="none" placeholder="0,00" aria-label="Importe en euros"
+          className="w-full bg-transparent text-center text-4xl font-black outline-none tabular-nums"
+          style={{ color: isIncome ? "#00C950" : "var(--text-primary)" }} />
+        <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>euros</p>
+      </div>
+      <Keypad value={amount} onChange={setAmount} />
       <Field label="Concepto"><input value={concept} onChange={e => setConcept(e.target.value)} placeholder="Mercadona" className={inputClass} style={inputStyle} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Fecha"><input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputClass} style={inputStyle} /></Field>
@@ -216,12 +219,23 @@ function MovementSheet({ value, setup, onClose, onSaved }: {
           </select>
         </Field>
       </div>
-      <Field label="Categoría">
-        <select value={categoryId} onChange={e => setCategoryId(e.target.value)} className={inputClass} style={inputStyle}>
-          <option value="">Sin categoría</option>
-          {options.map(c => <option key={c.category_id} value={c.category_id}>{c.name}</option>)}
-        </select>
-      </Field>
+      <div className="space-y-1">
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>Categoría</p>
+        <div className="grid grid-cols-4 gap-2">
+          {options.map(c => {
+            const on = categoryId === c.category_id;
+            return (
+              <button key={c.category_id} type="button" onClick={() => setCategoryId(on ? "" : c.category_id)}
+                className="rounded-2xl py-2 px-1 flex flex-col items-center gap-1 text-[10px] font-semibold leading-tight text-center active:scale-95 transition-transform"
+                style={{ background: on ? "var(--c-active-bg)" : "var(--surface-2)", border: `1px solid ${on ? "var(--c-active-brd)" : "transparent"}`,
+                  color: on ? "var(--text-primary)" : "var(--text-muted)" }}>
+                <span style={{ color: on ? "var(--c-hl)" : "var(--text-muted)" }}><CategoryIcon icon={c.icon} size={20} /></span>
+                <span className="line-clamp-2">{c.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
       {setup.members.length > 1 && (
         <Field label="Quién lo pagó">
           <select value={paidBy} onChange={e => setPaidBy(e.target.value)} className={inputClass} style={inputStyle}>
@@ -233,5 +247,25 @@ function MovementSheet({ value, setup, onClose, onSaved }: {
       <Actions onCancel={onClose} onSave={save} saving={saving} disabled={!concept.trim() || !n || !accountId}
         onDelete={isNew ? undefined : remove} />
     </Sheet>
+  );
+}
+
+/** On-screen number pad (the phone keyboard stays closed while typing the amount). */
+function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const press = (k: string) => {
+    if (k === "⌫") return onChange(value.slice(0, -1));
+    if (k === ",") return value.includes(",") ? undefined : onChange((value || "0") + ",");
+    const [, dec] = value.split(",");
+    if (dec !== undefined && dec.length >= 2) return;
+    onChange(value === "0" ? k : value + k);
+  };
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"].map(k => (
+        <button key={k} type="button" onClick={() => press(k)}
+          className="py-3 rounded-2xl text-xl font-black active:scale-95 transition-transform"
+          style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label={k === "⌫" ? "Borrar" : k}>{k}</button>
+      ))}
+    </div>
   );
 }

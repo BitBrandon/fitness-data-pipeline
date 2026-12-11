@@ -19,7 +19,7 @@ export type ReceiptLine = {
 };
 export type Receipt = { store: string | null; date: string | null; total: number | null; items: ReceiptLine[]; notes: string };
 export type PlanIngredient = { name: string; quantity: number; unit: string; category: string };
-export type PlanSlot = { date: string; meal: "comida" | "cena"; dish: string; kcal: number; protein_g: number; ingredients: PlanIngredient[] };
+export type PlanSlot = { date: string; meal: "desayuno" | "comida" | "cena"; dish: string; kcal: number; protein_g: number; ingredients: PlanIngredient[] };
 export type ShoppingLine = {
   name: string; unit: string; category: string; needed: number; item_id: string | null; have: number; have_unit: string | null;
   on_list: boolean; to_buy: number; status: "falta" | "suficiente" | "revisar"; checked: boolean;
@@ -89,8 +89,8 @@ export const pantryApi = {
   applyReceipt: (lines: { item_id: string | null; name: string; quantity: number; total: number | null; category: string }[], accountId?: string, date?: string | null) =>
     send<{ updated: string[]; created: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/receipt/apply", { lines, account_id: accountId, date }),
   plan: (start: string, days = 7) => get<{ plan: PlanSlot[] }>(`/pantry/plan?start=${start}&days=${days}`),
-  generatePlan: (start: string, people: number, kcalGoal: number, days = 7) =>
-    send<{ slots: number }>("POST", "/pantry/plan/generate", { start, days, people, kcal_goal: kcalGoal }),
+  generatePlan: (start: string, people: number, kcalGoal: number, days = 7, meals: string[] = ["desayuno", "cena"]) =>
+    send<{ slots: number }>("POST", "/pantry/plan/generate", { start, days, people, kcal_goal: kcalGoal, meals }),
   regenerateSlot: (date: string, meal: string, people: number, kcalGoal: number) =>
     send<{ ok: boolean }>("POST", "/pantry/plan/slot/regenerate", { date, meal, people, kcal_goal: kcalGoal }),
   deleteSlot: (date: string, meal: string) => send<{ deleted: string }>("DELETE", `/pantry/plan/slot?date=${date}&meal=${meal}`),

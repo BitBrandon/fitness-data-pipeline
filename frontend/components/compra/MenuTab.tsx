@@ -21,6 +21,17 @@ export default function MenuTab({ onListChanged }: { onListChanged: () => void }
   const start = useMemo(() => localDate(), []);
   const [plan, setPlan] = useState<PlanSlot[] | null>(null);
   const [people, setPeople] = useState(1);
+  // which meals to plan (kept on this device); the default is breakfast + dinner
+  const [meals, setMeals] = useState<string[]>(() => {
+    try { const m = JSON.parse(localStorage.getItem("menu_meals") ?? "null"); if (Array.isArray(m) && m.length) return m; } catch { /* default */ }
+    return ["desayuno", "cena"];
+  });
+  const toggleMeal = (m: string) => setMeals(cur => {
+    const next = cur.includes(m) ? cur.filter(x => x !== m) : [...cur, m];
+    if (!next.length) return cur;
+    localStorage.setItem("menu_meals", JSON.stringify(next));
+    return next;
+  });
   const [busy, setBusy] = useState<string | null>(null);   // "all" or "date/meal"
   const [open, setOpen] = useState<string | null>(null);
   const [lines, setLines] = useState<ShoppingLine[] | null>(null);
@@ -30,7 +41,7 @@ export default function MenuTab({ onListChanged }: { onListChanged: () => void }
 
   async function generate() {
     setBusy("all");
-    try { await pantryApi.generatePlan(start, people, settings.kcalIntakeGoal, DAYS); await load(); toast.success("Menú de la semana listo"); }
+    try { await pantryApi.generatePlan(start, people, settings.kcalIntakeGoal, DAYS, meals); await load(); toast.success("Menú de la semana listo"); }
     catch (e) { toast.error((e as Error).message || "No se pudo planificar"); }
     finally { setBusy(null); }
   }
@@ -61,7 +72,7 @@ export default function MenuTab({ onListChanged }: { onListChanged: () => void }
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-black" style={{ color: "var(--text-primary)" }}>Menú de los próximos 7 días</p>
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>Comida y cena, con lo que ya tienes en casa.</p>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>Con lo que ya tienes en casa.</p>
           </div>
           <div className="flex rounded-full p-0.5 shrink-0" style={{ background: "var(--surface-2)" }} role="group" aria-label="Personas">
             {[1, 2].map(n => (
@@ -69,6 +80,13 @@ export default function MenuTab({ onListChanged }: { onListChanged: () => void }
                 style={people === n ? { background: accents.main, color: "#fff" } : { color: "var(--text-muted)" }}>{n} {n === 1 ? "persona" : "personas"}</button>
             ))}
           </div>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Comidas a planificar">
+          <span className="text-xs mr-1" style={{ color: "var(--text-muted)" }}>Planificar:</span>
+          {(["desayuno", "comida", "cena"] as const).map(m => (
+            <button key={m} onClick={() => toggleMeal(m)} className="text-xs font-bold px-3 py-1.5 rounded-full capitalize"
+              style={meals.includes(m) ? { background: accents.main, color: "#fff" } : { background: "var(--surface-2)", color: "var(--text-muted)" }}>{m}</button>
+          ))}
         </div>
         <button onClick={generate} disabled={busy !== null} className="w-full py-3 rounded-xl text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60"
           style={{ background: `linear-gradient(135deg,${accents.main},${accents.light})`, color: "#fff" }}>
@@ -103,7 +121,7 @@ export default function MenuTab({ onListChanged }: { onListChanged: () => void }
                 <div key={key} className="px-4 py-2.5" style={{ borderTop: "1px solid var(--border-col)" }}>
                   <div className="flex items-start gap-2">
                     <button onClick={() => setOpen(open === key ? null : key)} className="flex-1 min-w-0 text-left">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: "var(--text-muted)" }}>{s.meal === "comida" ? "Comida" : "Cena"}</p>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: "var(--text-muted)" }}>{s.meal === "desayuno" ? "Desayuno" : s.meal === "comida" ? "Comida" : "Cena"}</p>
                       <p className="text-sm font-semibold flex items-center gap-1" style={{ color: "var(--text-primary)" }}>
                         {s.dish}<ChevronDown size={14} style={{ color: "var(--text-muted)", transform: open === key ? "rotate(180deg)" : undefined }} />
                       </p>

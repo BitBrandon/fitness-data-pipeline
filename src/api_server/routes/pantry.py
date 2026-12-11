@@ -188,6 +188,7 @@ class PlanIn(BaseModel):
     days: int = 7
     people: int = 1
     kcal_goal: float = 2500
+    meals: list[str] = ["desayuno", "cena"]
 
 
 class SlotIn(BaseModel):
@@ -214,7 +215,7 @@ def get_plan(start: str, days: int = 7, h=Depends(household)):
 
 @router.post("/plan/generate")
 def generate_plan(body: PlanIn, h=Depends(household)):
-    return {"slots": _llm(plan.generate_week, h[0], body.start, max(1, min(body.days, 14)), max(1, min(body.people, 6)), body.kcal_goal)}
+    return {"slots": _llm(plan.generate_week, h[0], body.start, max(1, min(body.days, 14)), max(1, min(body.people, 6)), body.kcal_goal, tuple(body.meals))}
 
 
 @router.post("/plan/slot/regenerate")

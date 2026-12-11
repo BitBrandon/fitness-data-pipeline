@@ -106,7 +106,7 @@ class PantryTest(TempDbTest):
             "cena": {"name": "Ensalada de pollo", "kcal": 400, "protein_g": 35, "ingredients": [
                 {"name": "pechuga de pollo", "quantity": 300, "unit": "g", "category": "Carne y pescado"}]}}}]}
         with mock.patch.object(plan, "chat", return_value="Aquí tienes: " + json.dumps(reply)):
-            self.assertEqual(plan.generate_week(H, "2026-12-14", days=1), 2)
+            self.assertEqual(plan.generate_week(H, "2026-12-14", days=1, meals=("comida", "cena")), 2)
         got = plan.get_plan(H, "2026-12-14", "2026-12-14")
         self.assertEqual([g["dish"] for g in got], ["Arroz con huevo", "Ensalada de pollo"])
         lines = {l["name"].lower(): l for l in plan.shopping_preview(H, "2026-12-14", "2026-12-14")}

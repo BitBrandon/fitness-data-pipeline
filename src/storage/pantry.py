@@ -65,7 +65,7 @@ def delete_template(household_id, template_id):
 def plan_rows(household_id, start, end):
     with db.connect() as conn:
         return [dict(r) for r in conn.execute(
-            "SELECT * FROM meal_plan WHERE household_id = ? AND date >= ? AND date <= ? ORDER BY date, CASE meal WHEN 'comida' THEN 0 ELSE 1 END",
+            "SELECT * FROM meal_plan WHERE household_id = ? AND date >= ? AND date <= ? ORDER BY date, CASE meal WHEN 'desayuno' THEN 0 WHEN 'comida' THEN 1 ELSE 2 END",
             [household_id, start, end])]
 
 

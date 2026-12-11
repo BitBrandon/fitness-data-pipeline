@@ -12,7 +12,8 @@ from src.pantry import service
 from src.pantry.service import PantryError
 from src.storage import pantry as repo
 
-MEALS = ("comida", "cena")
+MEALS = ("desayuno", "comida", "cena")        # all the meals a menu can have
+DEFAULT_MEALS = ("desayuno", "cena")             # what is planned unless asked otherwise
 PLAN_UNITS = ("ud", "g", "kg", "ml", "L", "paquete", "lata", "botella", "bolsa")
 
 SYSTEM = (
@@ -51,6 +52,14 @@ def _slot(date, meal, dish):
             "updated_at": datetime.now().isoformat(timespec="seconds")}
 
 
+_SHARE = {"desayuno": 0.22, "comida": 0.35, "cena": 0.33}
+
+
+def _targets(meals, kcal_goal):
+    """kcal of one dish per meal, e.g. "desayuno ~550 kcal, cena ~800 kcal"."""
+    return ", ".join(f"{m} ~{int(round(kcal_goal * _SHARE[m] / 50) * 50)} kcal" for m in meals)
+
+
 def _pantry_text(household_id):
     items = [i for i in repo.items(household_id) if i["quantity"] > 0]
     return ", ".join(f"{i['name']} ({i['quantity']:g} {i['unit']})" for i in items[:60]) or "nada apuntado"
@@ -77,8 +86,13 @@ def _json(text):
         raise PantryError("La IA no devolvió un menú que pueda leer; prueba otra vez.")
 
 
+def _format(meals):
+    shape = ", ".join(f'"{m}": DISH' for m in meals)
+    return _FORMAT.replace("MEALSHAPE", shape)
+
+
 _FORMAT = (
-    'Responde SOLO con JSON: {"days": [{"date": "YYYY-MM-DD", "meals": {"comida": DISH, "cena": DISH}}]} donde DISH = '
+    'Responde SOLO con JSON: {"days": [{"date": "YYYY-MM-DD", "meals": {MEALSHAPE}}]} donde DISH = '
     '{"name": str, "kcal": number, "protein_g": number, "ingredients": [{"name": str, "quantity": number, '
     '"unit": "ud|g|kg|ml|L|paquete|lata|botella|bolsa", "category": una de ' + ", ".join(service.CATEGORIES) + '}]}. '
     "Cantidades para las raciones indicadas; nombres de ingredientes simples (huevos, pechuga de pollo, arroz) sin marcas. "
@@ -86,27 +100,29 @@ _FORMAT = (
 )
 
 
-def generate_week(household_id, start, days=7, people=1, kcal_goal=2500):
-    """Fill `days` days from `start` with a lunch and a dinner. Replaces what was planned for those days."""
+def generate_week(household_id, start, days=7, people=1, kcal_goal=2500, meals=DEFAULT_MEALS):
+    """Fill `days` days from `start` with the chosen meals. Replaces everything planned for those days."""
+    meals = tuple(m for m in MEALS if m in meals) or DEFAULT_MEALS
     start = _date.fromisoformat(_iso(start))
     dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
     prompt = (
-        f"Días: {', '.join(dates)}. Raciones: {people} persona(s). Objetivo aproximado: {int(kcal_goal)} kcal al día en total "
-        "(comida y cena suman unas 60-65% de eso).\n"
-        f"En casa hay: {_pantry_text(household_id)}.\n" + _FORMAT)
+        f"Días: {', '.join(dates)}. Comidas a planificar cada día: {', '.join(meals)} (solo esas). Raciones: {people} persona(s). "
+        f"Calorías de CADA plato (no del día): {_targets(meals, kcal_goal)}. Los desayunos, rápidos (menos de 10 minutos) y pueden "
+        "repetirse 2-3 veces en la semana; la cena, más completa.\n"
+        f"En casa hay: {_pantry_text(household_id)}.\n" + _format(meals))
     data = _ask(prompt, 7000)
     rows = []
     for day in data.get("days", []):
         d = str(day.get("date"))
         if d not in dates:
             continue
-        for meal in MEALS:
+        for meal in meals:
             slot = _slot(d, meal, (day.get("meals") or {}).get(meal) or {})
             if slot:
                 rows.append(slot)
     if not rows:
         raise PantryError("No he conseguido un menú esta vez; prueba otra vez.")
-    for d in dates:  # replace the days we planned
+    for d in dates:  # replace the days we planned (including meals of an older menu that are no longer wanted)
         for meal in MEALS:
             repo.delete_plan_slot(household_id, d, meal)
     repo.save_plan_rows(household_id, rows)
@@ -118,7 +134,7 @@ def regenerate_slot(household_id, date, meal, people=1, kcal_goal=2500):
         raise PantryError("Momento no válido.")
     current = {r["meal"]: r["dish"] for r in repo.plan_rows(household_id, date, date)}
     prompt = (
-        f"Propón UN plato para la {meal} del {date} ({people} persona(s), unas {int(kcal_goal * 0.3)} kcal). "
+        f"Propón UN plato para {meal} del {date} ({people} persona(s), {_targets([meal], kcal_goal)}). "
         f"Que no se parezca a: {', '.join(current.values()) or 'nada'}. En casa hay: {_pantry_text(household_id)}.\n"
         'Responde SOLO con JSON: {"name": str, "kcal": number, "protein_g": number, "ingredients": [{"name": str, "quantity": number, '
         '"unit": "ud|g|kg|ml|L|paquete|lata|botella|bolsa", "category": str}]}')

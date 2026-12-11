@@ -1,7 +1,11 @@
 // Backend lives on the same host the page was opened from (localhost, LAN IP, ...),
 // so a changing DHCP IP doesn't break the app. NEXT_PUBLIC_API_URL still overrides.
+// Over https (Tailscale HTTPS, needed for the live camera) the browser blocks calls to plain http,
+// so the API goes through the web server itself ("/backend" → port 8001, see next.config.ts).
 export const BASE = process.env.NEXT_PUBLIC_API_URL
-  ?? (typeof window !== "undefined" ? `http://${window.location.hostname}:8001` : "http://localhost:8001");
+  ?? (typeof window !== "undefined"
+    ? (window.location.protocol === "https:" ? "/backend" : `http://${window.location.hostname}:8001`)
+    : "http://localhost:8001");
 
 function token() {
   return typeof window !== "undefined" ? localStorage.getItem("token") : null;

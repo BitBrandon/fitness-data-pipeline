@@ -75,7 +75,7 @@ class FoodsTest(unittest.TestCase):
 
 class VisionTest(unittest.TestCase):
     def test_not_available_without_key(self):
-        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "", "GROQ_API_KEY": ""}):
             self.assertFalse(claude_vision.available())
 
     def test_rejects_bad_image_before_calling(self):
@@ -123,7 +123,7 @@ class ApiTest(TempDbTest):
         self.assertEqual(self.client.get("/nutrition/day?date=2026-12-09").json()["totals"]["kcal"], 260)
         self.assertEqual(self.client.put("/nutrition/entries/e_00000001", json={**body, "meal": "x"}).status_code, 400)
         self.assertEqual(self.client.delete("/nutrition/entries/e_00000001").status_code, 200)
-        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "", "GROQ_API_KEY": ""}):
             self.assertFalse(self.client.get("/nutrition/config").json()["photo_analysis"])
             r = self.client.post("/nutrition/analyze", files={"photo": ("a.jpg", b"x", "image/jpeg")})
             self.assertEqual(r.status_code, 503)

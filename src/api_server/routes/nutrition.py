@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
-from src.api import claude_vision
+from src.api import claude_vision, groq_vision
 from src.api_server.deps import get_current_user
 from src.nutrition import foods, generic, service
 from src.nutrition.service import MEALS, NutritionError
@@ -53,7 +53,7 @@ def _run(fn, *args):
 @router.get("/config")
 def config(username: str = Depends(get_current_user)):
     """What the app can offer: meals and whether photo analysis is set up."""
-    return {"meals": MEALS, "photo_analysis": claude_vision.available(), "today": service.today()}
+    return {"meals": MEALS, "photo_analysis": _vision() is not None, "today": service.today()}
 
 
 @router.get("/day")
@@ -110,15 +110,23 @@ def food_by_barcode(code: str, anything: bool = False, username: str = Depends(g
     return product
 
 
+def _vision():
+    """Claude when it has a key (best with portions), otherwise Groq's free vision model."""
+    if claude_vision.available():
+        return claude_vision
+    return groq_vision if groq_vision.available() else None
+
+
 @router.post("/analyze")
 async def analyze_photo(photo: UploadFile = File(...), hint: str = Form(""),
                         username: str = Depends(get_current_user)):
     """Estimate the foods in a meal photo. Nothing is saved: the app shows the result to review."""
-    if not claude_vision.available():
-        raise HTTPException(status_code=503, detail="El análisis de fotos necesita la clave de Claude (ANTHROPIC_API_KEY).")
+    vision = _vision()
+    if vision is None:
+        raise HTTPException(status_code=503, detail="El análisis de fotos necesita la clave de Claude (ANTHROPIC_API_KEY) o la de Groq (GROQ_API_KEY).")
     image = await photo.read(claude_vision.MAX_BYTES + 1)
     try:
-        estimate = claude_vision.analyze_meal_photo(image, photo.content_type or "", hint)
+        estimate = vision.analyze_meal_photo(image, photo.content_type or "", hint)
     except claude_vision.VisionError as e:
         raise HTTPException(status_code=400 if "Formato" in str(e) or "pesa" in str(e) else 502, detail=str(e))
     return estimate.model_dump()

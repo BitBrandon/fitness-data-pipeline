@@ -226,7 +226,7 @@ function SearchTab({ inputStyle, saving, onAdd }: {
   );
 }
 
-// ── Photo (Claude) ────────────────────────────────────────────────────────────
+// ── Photo (Claude or Groq) ────────────────────────────────────────────────────────────
 type EditableItem = PhotoItem & { key: string; keep: boolean; base: PhotoItem };
 
 function PhotoTab({ enabled, inputStyle, saving, onAdd }: {
@@ -249,7 +249,7 @@ function PhotoTab({ enabled, inputStyle, saving, onAdd }: {
         <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>Análisis de fotos con IA</p>
         <p className="text-xs" style={{ color: "var(--text-muted)" }}>
           Haces una foto del plato y la IA estima los alimentos, los gramos y las calorías. Se activa al poner la
-          clave de Claude (ANTHROPIC_API_KEY) en el .env del servidor.
+          clave de Claude (ANTHROPIC_API_KEY) o de Groq (GROQ_API_KEY) en el .env del servidor.
         </p>
       </div>
     );

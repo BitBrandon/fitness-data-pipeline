@@ -6,6 +6,7 @@ they are on the list. Shared by the household (same as Monster Finanzas).
 - Below the minimum → back on the list automatically.
 """
 
+import json
 import re
 import uuid
 from datetime import datetime
@@ -140,6 +141,47 @@ def set_checked(household_id, item_id, checked):
     item["checked"] = 1 if checked and item["on_list"] else 0
     repo.save(household_id, [item])
     return _public(item)
+
+
+def _template_public(t):
+    return {"template_id": t["template_id"], "name": t["name"], "items": json.loads(t["items"] or "[]")}
+
+
+def list_templates(household_id):
+    return [_template_public(t) for t in repo.templates(household_id)]
+
+
+def save_template(household_id, p):
+    """Remember a list of products (with how many to buy) to load again with one tap."""
+    name = re.sub(r"\s+", " ", str(p.get("name") or "")).strip()
+    if not name:
+        raise PantryError("La lista necesita un nombre.")
+    template_id = str(p.get("template_id") or f"tp_{uuid.uuid4().hex[:12]}")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", template_id):
+        raise PantryError("Identificador no válido.")
+    known = {i["item_id"] for i in repo.items(household_id)}
+    items = [{"item_id": i["item_id"], "to_buy": _num(i.get("to_buy") or 1, "la cantidad", minimum=0.01)}
+             for i in p.get("items") or [] if i.get("item_id") in known]
+    if not items:
+        raise PantryError("La lista no tiene productos.")
+    repo.save_template(household_id, {"template_id": template_id, "name": name[:60],
+                                      "items": json.dumps(items), "updated_at": _now()})
+    return template_id
+
+
+def apply_template(household_id, template_id):
+    """Put every product of the saved list on the shopping list (skipping any that were deleted)."""
+    t = repo.get_template(household_id, template_id)
+    if not t:
+        raise PantryError("Lista no encontrada.")
+    rows, added = {i["item_id"]: i for i in repo.items(household_id)}, []
+    for entry in json.loads(t["items"] or "[]"):
+        item = rows.get(entry["item_id"])
+        if item:
+            item.update(on_list=1, checked=0, to_buy=entry["to_buy"], updated_at=_now())
+            added.append(item)
+    repo.save(household_id, added)
+    return {"added": [i["name"] for i in added]}
 
 
 def record_expense(household_id, username, lines, account_id, date=None):

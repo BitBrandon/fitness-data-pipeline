@@ -67,6 +67,19 @@ class PantryTest(TempDbTest):
         service.set_checked(H, milk, True)
         self.assertEqual(service.finish_shopping(H)["expenses"], [])
 
+    def test_saved_list_can_be_loaded_again(self):
+        milk = self.item("Leche", on_list=True, to_buy=6)
+        eggs = self.item("Huevos", on_list=True, to_buy=12)
+        tid = service.save_template(H, {"name": "La de siempre", "items": [{"item_id": milk, "to_buy": 6}, {"item_id": eggs, "to_buy": 12}, {"item_id": "nope", "to_buy": 1}]})
+        self.assertEqual(service.list_templates(H)[0]["name"], "La de siempre")
+        self.assertEqual(len(service.list_templates(H)[0]["items"]), 2)  # unknown product left out
+        service.set_list(H, milk, False)
+        service.set_list(H, eggs, False)
+        self.assertEqual(sorted(service.apply_template(H, tid)["added"]), ["Huevos", "Leche"])
+        self.assertEqual((self.get(eggs)["on_list"], self.get(eggs)["to_buy"]), (True, 12))
+        with self.assertRaises(PantryError):
+            service.save_template(H, {"name": "Vacía", "items": []})
+
     def test_below_minimum_goes_back_on_the_list(self):
         milk = self.item("Leche", quantity=3, min_quantity=2)
         r = service.adjust(H, milk, -1)

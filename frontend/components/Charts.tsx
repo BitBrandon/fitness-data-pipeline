@@ -113,7 +113,7 @@ export function HeartRateChart({ data }: { data: { date: string; hr_avg: number;
           <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
           <XAxis dataKey="date" tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} width={28} domain={["auto","auto"]} />
-          <Tooltip content={<CustomTooltip unit=" bpm" />} />
+          <Tooltip cursor={{ fill: "rgba(128,128,128,0.15)" }} content={<CustomTooltip unit=" bpm" />} />
           <Area dataKey="hr_max" stroke="none" fill="url(#gHR)" name="Máx (área)" fillOpacity={1} tooltipType="none" />
           <Line dataKey="hr_max"  stroke={c.hl2}  strokeWidth={1.5} dot={false} name="Máx" />
           <Line dataKey="hr_avg"  stroke={c.light} strokeWidth={2.5}
@@ -138,7 +138,7 @@ export function SleepChart({ data }: { data: { date: string; duration_hours: num
           <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
           <XAxis dataKey="date" tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} width={28} unit="h" />
-          <Tooltip content={<CustomTooltip unit=" min" />} />
+          <Tooltip cursor={{ fill: "rgba(128,128,128,0.15)" }} content={<CustomTooltip unit=" min" />} />
           <Bar dataKey="deep_min"  stackId="s" fill={c.main}  name="Profundo" />
           <Bar dataKey="rem_min"   stackId="s" fill={c.light} name="REM" />
           <Bar dataKey="light_min" stackId="s" fill={c.muted} name="Ligero" radius={[4,4,0,0]} />
@@ -235,7 +235,7 @@ export function ExerciseProgressChart({ data, exercise }: {
           <YAxis yAxisId="w" tick={{ fill: c.tick, fontSize: 10 }} axisLine={false} tickLine={false} width={36} unit="kg" />
           <YAxis yAxisId="v" orientation="right" tick={{ fill: c.tick, fontSize: 9 }} axisLine={false} tickLine={false} width={36}
             tickFormatter={v => v >= 1000 ? `${(v/1000).toFixed(1)}k` : String(v)} />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip cursor={{ fill: "rgba(128,128,128,0.15)" }} content={<CustomTooltip />} />
           <Area yAxisId="v" dataKey="volume" stroke="none" fill="url(#gProg)" name="Volumen" fillOpacity={1} />
           <Line yAxisId="w" dataKey="maxWeight" stroke={c.hl} strokeWidth={2.5}
             dot={{ fill: c.hl, r: 3, strokeWidth: 0 }}

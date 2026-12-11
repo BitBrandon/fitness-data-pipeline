@@ -31,3 +31,30 @@ def delete(household_id, item_id):
     with db.connect() as conn:
         return conn.execute("DELETE FROM pantry_items WHERE household_id = ? AND item_id = ?",
                             [household_id, item_id]).rowcount
+
+
+def templates(household_id):
+    with db.connect() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM shopping_templates WHERE household_id = ? ORDER BY name COLLATE NOCASE", [household_id])]
+
+
+def get_template(household_id, template_id):
+    with db.connect() as conn:
+        row = conn.execute("SELECT * FROM shopping_templates WHERE household_id = ? AND template_id = ?",
+                           [household_id, template_id]).fetchone()
+    return dict(row) if row else None
+
+
+def save_template(household_id, row):
+    row = {**row, "household_id": household_id}
+    cols = db.TABLES["shopping_templates"][0]
+    with db.connect() as conn:
+        conn.execute(f"INSERT OR REPLACE INTO shopping_templates ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                     [row[c] for c in cols])
+
+
+def delete_template(household_id, template_id):
+    with db.connect() as conn:
+        return conn.execute("DELETE FROM shopping_templates WHERE household_id = ? AND template_id = ?",
+                            [household_id, template_id]).rowcount

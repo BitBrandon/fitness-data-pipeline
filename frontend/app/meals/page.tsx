@@ -224,7 +224,7 @@ export default function MealsPage() {
                   <XAxis dataKey="label" tick={{ fontSize: 9, fill: "var(--chart-tick)" }} interval={4} tickLine={false} axisLine={false} />
                   <YAxis yAxisId="k" tick={{ fontSize: 9, fill: "var(--chart-tick)" }} tickLine={false} axisLine={false} />
                   <YAxis yAxisId="w" orientation="right" domain={["dataMin - 1", "dataMax + 1"]} tick={{ fontSize: 9, fill: "var(--chart-tick)" }} tickLine={false} axisLine={false} width={30} />
-                  <Tooltip contentStyle={{ background: "var(--tooltip-bg)", border: "1px solid var(--border-col)", borderRadius: 12, fontSize: 12, color: "var(--tooltip-text)" }}
+                  <Tooltip cursor={{ fill: "rgba(128,128,128,0.15)" }} contentStyle={{ background: "var(--tooltip-bg)", border: "1px solid var(--border-col)", borderRadius: 12, fontSize: 12, color: "var(--tooltip-text)" }}
                     formatter={(v, n) => [n === "kcal" ? `${v} kcal` : `${v} kg`, n === "kcal" ? "Comido" : "Peso"]} />
                   <ReferenceLine yAxisId="k" y={goal} stroke={accents.hl} strokeDasharray="4 4" />
                   <Bar yAxisId="k" dataKey="kcal" fill={accents.main} radius={[4, 4, 0, 0]} />

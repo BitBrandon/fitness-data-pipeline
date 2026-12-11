@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Loader2, Minus, Plus, Search, ShoppingCart, X } from "lucide-react";
+import { Check, Loader2, Minus, Plus, Search, ShoppingCart, Star, X } from "lucide-react";
 import BackToApp from "@/components/launcher/BackToApp";
 import { toast } from "sonner";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -17,7 +17,7 @@ import { newId, ValidationError } from "@/lib/training";
 import { Product, nutritionApi } from "@/lib/nutrition";
 import { Account, financeApi } from "@/lib/finance";
 import ScanButton from "@/components/meals/ScanButton";
-import { PantryData, PantryItem, pantryApi, qty } from "@/lib/pantry";
+import { PantryData, PantryItem, Template, pantryApi, qty } from "@/lib/pantry";
 
 type Tab = "lista" | "despensa";
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
@@ -38,12 +38,17 @@ export default function CompraPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Partial<PantryItem> | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [scanned, setScanned] = useState<Product | null>(null);
+  const [savingList, setSavingList] = useState(false);
 
   const load = useCallback(() => pantryApi.items().then(setData).catch(() => toast.error("No se pudo cargar la lista", { description: "¿Hay conexión?" })), []);
+  const loadTemplates = useCallback(() => pantryApi.templates().then(setTemplates).catch(() => {}), []);
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.replace("/login"); return; }
     load();
-  }, [router, load]);
+    loadTemplates();
+  }, [router, load, loadTemplates]);
 
   /** Change the screen now, save in the background; if it fails, reload the truth. */
   const optimistic = useCallback(async (itemId: string, patch: Partial<PantryItem>, call: () => Promise<unknown>) => {
@@ -67,6 +72,49 @@ export default function CompraPage() {
   }, [data, search]);
 
   if (!data) return <LoadingScreen color={accents.hl} />;
+
+  /** Barcode scanned on the list: a product we know goes straight to the list, a new one opens the form filled in. */
+  async function scanToList(code: string) {
+    const known = data!.items.find(i => i.code === code);
+    if (known) {
+      if (known.on_list) toast.message(`«${known.name}» ya está en la lista`);
+      else { await addToList(known); toast.success(`«${known.name}» a la lista`); }
+      return;
+    }
+    try {
+      const p = await nutritionApi.barcode(code, true);
+      setScanned(p);
+      setEditing({ unit: "ud", category: "Otros", quantity: 0, on_list: true, to_buy: 1, code: p.code ?? code, name: "" });
+    } catch (e) {
+      toast.error((e as Error).message || "No se pudo buscar el código", { description: code });
+      setEditing({ unit: "ud", category: "Otros", quantity: 0, on_list: true, to_buy: 1, code });
+    }
+  }
+
+  async function useTemplate(t: Template) {
+    try {
+      const r = await pantryApi.applyTemplate(t.template_id);
+      toast.success(`«${t.name}»: ${r.added.length} producto(s) a la lista`);
+      load();
+    } catch { toast.error("No se pudo cargar la lista"); }
+  }
+
+  async function saveCurrentList() {
+    const name = window.prompt("¿Cómo quieres llamar a esta lista? (por ejemplo: «La de siempre»)")?.trim();
+    if (!name) return;
+    setSavingList(true);
+    try {
+      await pantryApi.saveTemplate(newId("tp_"), name, list.map(i => ({ item_id: i.item_id, to_buy: i.to_buy || 1 })));
+      toast.success(`Lista «${name}» guardada`);
+      loadTemplates();
+    } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo guardar la lista"); }
+    finally { setSavingList(false); }
+  }
+
+  async function removeTemplate(t: Template) {
+    if (!window.confirm(`¿Borrar la lista «${t.name}»?`)) return;
+    try { await pantryApi.deleteTemplate(t.template_id); loadTemplates(); } catch { toast.error("No se pudo borrar"); }
+  }
 
   async function addToList(item: PantryItem) {
     setQuick("");
@@ -157,6 +205,7 @@ export default function CompraPage() {
                 <button onClick={quickAdd} disabled={!quick.trim()} className="px-4 rounded-xl disabled:opacity-40" style={{ background: accents.main, color: "#fff" }} aria-label="Añadir">
                   <Plus size={20} />
                 </button>
+                <ScanButton onCode={scanToList} className="px-4 rounded-xl flex items-center justify-center" style={{ background: "var(--surface)", color: "var(--c-hl)", border: "1px solid var(--border-col)" }} />
               </div>
               {suggestions.length > 0 && (
                 <div className="absolute z-10 left-0 right-12 mt-1 rounded-xl overflow-hidden shadow-xl" style={card}>
@@ -169,6 +218,29 @@ export default function CompraPage() {
                 </div>
               )}
             </div>
+
+            {(templates.length > 0 || list.length > 0) && (
+              <div className="rounded-2xl p-3 space-y-2" style={card}>
+                <p className="text-xs font-bold flex items-center gap-1.5" style={{ color: "var(--text-primary)" }}><Star size={13} style={{ color: accents.hl }} /> Listas habituales</p>
+                {templates.length === 0 && <p className="text-xs" style={{ color: "var(--text-muted)" }}>Guarda la lista que repites (por ejemplo «La de siempre») y cárgala con un toque.</p>}
+                <div className="flex flex-wrap gap-1.5">
+                  {templates.map(t => (
+                    <span key={t.template_id} className="inline-flex items-center rounded-full overflow-hidden" style={{ background: "var(--surface-2)" }}>
+                      <button onClick={() => useTemplate(t)} className="text-xs pl-3 pr-2 py-1.5 font-semibold" style={{ color: "var(--text-primary)" }}>
+                        {t.name} <span style={{ color: "var(--text-muted)" }}>· {t.items.length}</span>
+                      </button>
+                      <button onClick={() => removeTemplate(t)} aria-label={`Borrar ${t.name}`} className="pr-2.5 pl-1 py-1.5" style={{ color: "var(--text-muted)" }}><X size={12} /></button>
+                    </span>
+                  ))}
+                  {list.length > 0 && (
+                    <button onClick={saveCurrentList} disabled={savingList} className="text-xs px-3 py-1.5 rounded-full flex items-center gap-1 font-semibold disabled:opacity-50"
+                      style={{ border: `1px dashed ${accents.hl}88`, color: accents.hl }}>
+                      <Plus size={12} /> Guardar esta lista
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {running.length > 0 && (
               <div className="rounded-2xl p-3 space-y-2" style={{ ...card, borderColor: `${accents.hl}55` }}>
@@ -216,7 +288,7 @@ export default function CompraPage() {
                 <Search size={16} style={{ color: "var(--text-muted)" }} />
                 <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar en casa" className="flex-1 bg-transparent py-3 text-base outline-none" />
               </div>
-              <button onClick={() => setEditing({ unit: "ud", category: "Otros", quantity: 1 })}
+              <button onClick={() => setEditing({ unit: "ud", category: "Otros" })}
                 className="px-4 rounded-xl flex items-center gap-1 text-sm font-bold" style={{ background: accents.main, color: "#fff" }}>
                 <Plus size={16} /> Producto
               </button>
@@ -266,19 +338,19 @@ export default function CompraPage() {
 
       {finishOpen && <FinishSheet items={inCart} money={money} onClose={() => setFinishOpen(false)}
         onDone={() => { setFinishOpen(false); load(); }} />}
-      {editing && <ItemSheet value={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {editing && <ItemSheet value={editing} data={data} product={scanned} onClose={() => { setEditing(null); setScanned(null); }} onSaved={() => { setEditing(null); setScanned(null); load(); }} />}
     </div>
   );
 }
 
-function ItemSheet({ value, data, onClose, onSaved }: {
-  value: Partial<PantryItem>; data: PantryData; onClose: () => void; onSaved: () => void;
+function ItemSheet({ value, data, product, onClose, onSaved }: {
+  value: Partial<PantryItem>; data: PantryData; product?: Product | null; onClose: () => void; onSaved: () => void;
 }) {
   useBackClose(onClose);
   const s = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
   const [f, setF] = useState({
     name: value.name ?? "", category: value.category ?? "Otros", unit: value.unit ?? "ud",
-    quantity: s(value.quantity ?? 0), min: s(value.min_quantity), grams: s(value.grams_per_unit),
+    quantity: value.quantity == null ? "" : s(value.quantity), min: s(value.min_quantity), grams: s(value.grams_per_unit),
     kcal: s(value.kcal_per_unit), protein: s(value.protein_per_unit), carbs: s(value.carbs_per_unit), fat: s(value.fat_per_unit),
     price: s(value.price),
   });
@@ -321,6 +393,9 @@ function ItemSheet({ value, data, onClose, onSaved }: {
       { description: p.kcal_100g == null ? name : `${p.name} · ${grams} g por ${f.unit === "ud" ? "unidad" : f.unit}` });
   }
 
+  // a product scanned on the list opens this form already filled in
+  useEffect(() => { if (product) applyProduct(product); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function scanned(code: string) {
     try {
       const p = await nutritionApi.barcode(code, true);
@@ -358,7 +433,7 @@ function ItemSheet({ value, data, onClose, onSaved }: {
     <Sheet title={isNew ? "Nuevo producto" : f.name || "Producto"} onClose={onClose}>
       <ScanButton onCode={scanned} label="Escanear código de barras" className="w-full py-3 rounded-xl text-sm font-black flex items-center justify-center gap-2"
         style={{ background: "linear-gradient(135deg,var(--c-main),var(--c-light))", color: "#fff" }} />
-      <Field label="Nombre"><input autoFocus={isNew} value={f.name} onChange={set("name")} placeholder="Ensalada" className={inputClass} style={inputStyle} /></Field>
+      <Field label="Nombre *"><input autoFocus={isNew} value={f.name} onChange={set("name")} placeholder="Ensalada" className={inputClass} style={inputStyle} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Sección">
           <select value={f.category} onChange={set("category")} className={inputClass} style={inputStyle}>
@@ -372,7 +447,7 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="En casa ahora"><input value={f.quantity} onChange={set("quantity")} inputMode="decimal" className={inputClass} style={inputStyle} /></Field>
+        <Field label="En casa ahora (unidades) *"><input value={f.quantity} onChange={set("quantity")} inputMode="decimal" placeholder="0" className={inputClass} style={{ ...inputStyle, ...(n(f.quantity) == null ? { borderColor: "#FF3B30" } : {}) }} /></Field>
         <Field label="Mínimo (avisa al bajar)"><input value={f.min} onChange={set("min")} inputMode="decimal" placeholder="—" className={inputClass} style={inputStyle} /></Field>
       </div>
       <Field label={`Precio por ${unitWord} (€)`}><input value={f.price} onChange={set("price")} inputMode="decimal" placeholder="1,25" className={inputClass} style={inputStyle} /></Field>
@@ -423,7 +498,10 @@ function ItemSheet({ value, data, onClose, onSaved }: {
         ))}
         <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>Pon primero los gramos de una {unitWord}: los valores de Open Food Facts vienen por 100 g.</p>
       </div>
-      <Actions onCancel={onClose} onSave={save} saving={saving} disabled={!f.name.trim()} onDelete={isNew ? undefined : remove} />
+      <Actions onCancel={onClose} onSave={save} saving={saving} disabled={!f.name.trim() || n(f.quantity) == null} onDelete={isNew ? undefined : remove} />
+      {(!f.name.trim() || n(f.quantity) == null) && (
+        <p className="text-[11px] text-center" style={{ color: "var(--text-muted)" }}>* Obligatorio: el nombre y cuántas unidades hay en casa (0 si aún no lo tienes). El precio es opcional.</p>
+      )}
     </Sheet>
   );
 }

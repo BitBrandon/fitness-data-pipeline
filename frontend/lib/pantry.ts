@@ -12,6 +12,7 @@ export type PantryItem = {
   price: number | null;
   low: boolean;
 };
+export type Template = { template_id: string; name: string; items: { item_id: string; to_buy: number }[] };
 export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
 export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy"> & { to_buy?: number | null };
 
@@ -58,6 +59,11 @@ export const pantryApi = {
     send<PantryItem>("POST", `/pantry/items/${id(itemId)}/list`, { on_list, to_buy }),
   check: (itemId: string, checked: boolean) => send<PantryItem>("POST", `/pantry/items/${id(itemId)}/check`, { checked }),
   /** prices: price per unit by item; with accountId the spending is also written in Monster Finanzas. */
+  templates: () => get<Template[]>("/pantry/templates"),
+  saveTemplate: (templateId: string, name: string, items: { item_id: string; to_buy: number }[]) =>
+    send<{ template_id: string }>("PUT", `/pantry/templates/${id(templateId)}`, { name, items }),
+  deleteTemplate: (templateId: string) => send<{ deleted: string }>("DELETE", `/pantry/templates/${id(templateId)}`),
+  applyTemplate: (templateId: string) => send<{ added: string[] }>("POST", `/pantry/templates/${id(templateId)}/apply`),
   finish: (prices: Record<string, number>, accountId?: string) =>
     send<{ bought: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/finish", { prices, account_id: accountId }),
   expense: (lines: { item_id: string; amount: number }[], accountId: string) =>

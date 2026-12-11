@@ -95,6 +95,39 @@ def set_checked(item_id: str, body: CheckIn, h=Depends(household)):
     return _run(service.set_checked, h[0], item_id, body.checked)
 
 
+class TemplateItem(BaseModel):
+    item_id: str
+    to_buy: float = 1
+
+
+class TemplateIn(BaseModel):
+    name: str
+    items: list[TemplateItem]
+
+
+@router.get("/templates")
+def templates(h=Depends(household)):
+    return service.list_templates(h[0])
+
+
+@router.put("/templates/{template_id}")
+def save_template(template_id: str, body: TemplateIn, h=Depends(household)):
+    return {"template_id": _run(service.save_template, h[0], {"template_id": template_id, "name": body.name,
+                                                               "items": [i.model_dump() for i in body.items]})}
+
+
+@router.delete("/templates/{template_id}")
+def delete_template(template_id: str, h=Depends(household)):
+    if not repo.delete_template(h[0], template_id):
+        raise HTTPException(status_code=404, detail="Lista no encontrada.")
+    return {"deleted": template_id}
+
+
+@router.post("/templates/{template_id}/apply")
+def apply_template(template_id: str, h=Depends(household)):
+    return _run(service.apply_template, h[0], template_id)
+
+
 class FinishIn(BaseModel):
     prices: dict[str, float] = {}      # item_id -> price per unit
     account_id: Optional[str] = None   # set to also write the spending in Finanzas

@@ -297,7 +297,7 @@ export default function FinanzasHome() {
                 <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--chart-tick)" }} tickLine={false} axisLine={false} />
                 <YAxis tick={{ fontSize: 9, fill: "var(--chart-tick)" }} tickLine={false} axisLine={false} tickFormatter={v => `${Math.round(v / 100) / 10}k`} />
-                <Tooltip contentStyle={tooltip} formatter={(v, n) => [euros(Number(v), false), n === "income" ? "Ingresos" : "Gastos"]} />
+                <Tooltip cursor={{ fill: "rgba(128,128,128,0.15)" }} contentStyle={tooltip} formatter={(v, n) => [euros(Number(v), false), n === "income" ? "Ingresos" : "Gastos"]} />
                 <Bar dataKey="income" fill="#00C950" radius={[4, 4, 0, 0]} animationDuration={900} />
                 <Bar dataKey="spent" fill={accents.main} radius={[4, 4, 0, 0]} animationDuration={900} />
               </BarChart>

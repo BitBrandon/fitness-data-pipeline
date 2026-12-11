@@ -23,7 +23,7 @@ def require_admin(username: str = Depends(get_current_user)) -> str:
 class NewUser(BaseModel):
     username: str
     password: str
-    share_household: bool = True   # share Finanzas and the shopping list with the admin's household
+    share_household: bool = False  # True = she sees ALL the admin's accounts; a joint account will come separately
 
 
 class NewPassword(BaseModel):

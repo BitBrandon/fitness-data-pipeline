@@ -38,7 +38,7 @@ export default function SistemaPage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [checking, setChecking] = useState(false);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [form, setForm] = useState({ username: "", password: "", share: true });
+  const [form, setForm] = useState({ username: "", password: "", share: false });
   const [adding, setAdding] = useState(false);
 
   const loadStatus = useCallback(async (refresh = false) => {
@@ -63,7 +63,7 @@ export default function SistemaPage() {
     try {
       await adminApi.createUser(form.username, form.password, form.share);
       toast.success(`Usuario «${form.username.trim().toLowerCase()}» creado`);
-      setForm({ username: "", password: "", share: true }); loadUsers();
+      setForm({ username: "", password: "", share: false }); loadUsers();
     } catch (e) { toast.error((e as Error).message); }
     finally { setAdding(false); }
   }
@@ -146,7 +146,7 @@ export default function SistemaPage() {
               <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} placeholder="Contraseña (mín. 10)" autoComplete="new-password" className={inputClass} style={input} />
               <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-muted)" }}>
                 <input type="checkbox" checked={form.share} onChange={e => setForm(f => ({ ...f, share: e.target.checked }))} className="w-4 h-4" />
-                Compartir Finanzas y la lista de la compra conmigo (su salud sigue siendo privada)
+                Compartir TODO Finanzas y la lista de la compra conmigo (ve mis cuentas). Déjalo sin marcar: la cuenta compartida llegará aparte
               </label>
               <button onClick={addUser} disabled={adding || form.username.trim().length < 3 || form.password.length < 10} className="w-full py-2.5 rounded-xl text-sm font-black disabled:opacity-50"
                 style={{ background: accents.main, color: "#fff" }}>{adding ? "Creando…" : "Crear usuario"}</button>

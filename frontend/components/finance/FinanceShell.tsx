@@ -20,11 +20,11 @@ const SECTIONS: { href: string; label: string; Icon: LucideIcon }[] = [
 
 function Brand({ size = 30 }: { size?: number }) {
   return (
-    <Link href="/" title="Volver a Monster App" className="flex items-center gap-2.5 group">
+    <Link href="/" title="Volver a la Guarida" className="flex items-center gap-2.5 group">
       <MonsterLogo size={size} />
       <div className="leading-none">
         <span className="block text-sm font-black uppercase tracking-widest"
-          style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main), 0 0 14px var(--c-main)" }}>Monster</span>
+          style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main), 0 0 14px var(--c-main)" }}>Guarida</span>
         <span className="block text-[11px] font-black uppercase tracking-[0.25em]"
           style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl)" }}>Finanzas</span>
       </div>

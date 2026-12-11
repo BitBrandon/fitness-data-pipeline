@@ -185,7 +185,7 @@ export default function CompraPage() {
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
           <BackToApp variant="icon" />
-          <Link href="/" className="flex items-center gap-2" title="Volver a Monster App">
+          <Link href="/" className="flex items-center gap-2" title="Volver a la Guarida">
             <MonsterLogo size={26} />
             <span className="text-sm font-black uppercase tracking-widest" style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main)" }}>
               Lista <span style={{ color: "var(--c-hl)" }}>de la compra</span>

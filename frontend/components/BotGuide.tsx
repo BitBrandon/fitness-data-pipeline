@@ -5,7 +5,7 @@ import MonsterLogo from "./MonsterLogo";
 import { api } from "@/lib/api";
 
 const WELCOME_KEY = "botguide_welcome_v1";
-const WELCOME_MSG = "¡Bienvenido a Monster Fit! 💪 Aquí tienes todos tus datos de salud y entrenamiento en un solo lugar. Seré tu guía personal — si tienes dudas en cualquier pantalla, tócame y te explico qué hay. También puedo analizar tus datos con IA si me preguntas algo.";
+const WELCOME_MSG = "¡Bienvenido a la Guarida! 💪 Aquí tienes todos tus datos de salud y entrenamiento en un solo lugar. Seré tu guía personal — si tienes dudas en cualquier pantalla, tócame y te explico qué hay. También puedo analizar tus datos con IA si me preguntas algo.";
 
 const HINTS: Record<string, string> = {
   "/dashboard":  "Aquí ves tu misión de hoy. Los anillos muestran cuánto has cumplido de cada objetivo.",

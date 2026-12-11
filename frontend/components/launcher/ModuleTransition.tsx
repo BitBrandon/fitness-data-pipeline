@@ -15,6 +15,7 @@ const Ctx = createContext<{ enter: (e: Entry) => void }>({ enter: () => {} });
 export const useModuleTransition = () => useContext(Ctx);
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const CAPTION: Record<SceneKind, string> = { fit: "Calentando…", finanzas: "Contando monedas…", compra: "Llenando el carro…" };
 
 export function ModuleTransitionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -32,7 +33,7 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
   // The module page is on screen: let the curtain go
   useEffect(() => {
     if (entry && phase === "wait" && pathname === entry.href) {
-      const t = setTimeout(() => setPhase("reveal"), 350);  // hold the logo a moment before revealing
+      const t = setTimeout(() => setPhase("reveal"), 1900);  // let the monster do his thing before revealing
       return () => clearTimeout(t);
     }
   }, [pathname, entry, phase]);
@@ -64,11 +65,14 @@ export function ModuleTransitionProvider({ children }: { children: React.ReactNo
             <motion.div className="flex flex-col items-center gap-3"
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.3, duration: 0.7, ease: EASE }}>
-              <MonsterScene kind={entry.scene} size={260} />
+              <MonsterScene kind={entry.scene} size={300} />
               <span className="text-2xl font-black uppercase tracking-[0.25em] text-white"
                 style={{ textShadow: "0 0 10px var(--c-main), 0 0 30px var(--c-glow)" }}>
                 {entry.title}
               </span>
+              <motion.span className="text-sm text-white/80" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.5, 1] }} transition={{ delay: 0.8, duration: 1.6, repeat: Infinity }}>
+                {CAPTION[entry.scene]}
+              </motion.span>
             </motion.div>
           </motion.div>
         )}

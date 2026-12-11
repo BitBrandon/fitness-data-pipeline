@@ -1,7 +1,7 @@
 {
-  "name": "Monster App",
-  "short_name": "Monster",
-  "description": "Tu app personal: salud y entrenos (Monster Fit), y más módulos en camino",
+  "name": "Guarida",
+  "short_name": "Guarida",
+  "description": "Tu guarida: salud, dinero y compra en un solo sitio",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0A0A0A",

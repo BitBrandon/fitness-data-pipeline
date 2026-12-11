@@ -35,7 +35,7 @@ function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, her
       <span className="absolute rounded-[1.8rem] overflow-hidden block"
         style={{ inset: hero ? 2 : 0, background: `radial-gradient(120% 90% at 0% 0%, ${color}66 0%, transparent 60%), radial-gradient(90% 70% at 100% 100%, ${color}33 0%, transparent 70%), #0d0814`,
           boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 50px -20px ${color}`, border: hero ? "none" : `1px solid ${color}44` }}>
-        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-80" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} /></span>
+        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-70" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} /></span>
       </span>
       <span className="relative block p-5 h-full">
         <span className="flex items-start justify-between">
@@ -93,9 +93,9 @@ export default function MonsterAppHome() {
     if (!r) { router.push(href); return; }
     enter({ href, title, accent, scene, from: { top: r.top, left: r.left, width: r.width, height: r.height } });
   }
-  const openFit = () => open(fitRef, "/dashboard", "Monster Fit", accents.main, "fit");
-  const openFinanzas = () => open(finRef, "/finanzas", "Monster Finanzas", accents.light, "finanzas");
-  const openCompra = () => open(shopRef, "/compra", "Lista de la compra", accents.hl2, "compra");
+  const openFit = () => open(fitRef, "/dashboard", "Guarida Fit", accents.main, "fit");
+  const openFinanzas = () => open(finRef, "/finanzas", "Guarida Finanzas", accents.light, "finanzas");
+  const openCompra = () => open(shopRef, "/compra", "Guarida Compra", accents.hl2, "compra");
 
   function logout() {
     localStorage.removeItem("token");
@@ -113,7 +113,7 @@ export default function MonsterAppHome() {
           <div className="flex items-center gap-2.5">
             <MonsterLogo size={36} />
             <span className="text-xl font-black" style={{ color: "var(--text-primary)" }}>
-              Monster<span style={{ color: "var(--c-hl)" }}>App</span>
+              Guarida
             </span>
           </div>
           <div className="flex items-center gap-3 rounded-full px-3 py-1.5 glass" style={{ color: "var(--text-muted)" }}>
@@ -131,7 +131,7 @@ export default function MonsterAppHome() {
 
         <div className="grid grid-cols-2 gap-3.5">
           <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} delay={0.1} hero scene="fit"
-            title="Monster Fit" tagline="Salud y entrenos"
+            title="Guarida Fit" tagline="Salud y entrenos"
             stat={kcal ? `${Math.round(kcal.kcal).toLocaleString("es-ES")} kcal` : undefined}
             statLabel={kcal ? `comidas de hoy · ${Math.round(kcal.protein)} g de proteína` : undefined}>
             {active && (

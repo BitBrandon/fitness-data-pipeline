@@ -2,6 +2,54 @@
 import { useState, useEffect } from "react";
 import { useSettings, ALL_SECTIONS } from "@/lib/settings";
 import { useTheme, THEME_META, CYCLE, type Theme } from "@/lib/theme";
+import { changePassword } from "@/lib/api";
+import { toast } from "sonner";
+
+/** Change password: the current one + the new one (10+ characters). Other devices are signed out. */
+function PasswordSection() {
+  const [open, setOpen] = useState(false);
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const field = "w-full rounded-xl px-3 py-2.5 text-base outline-none";
+  const style = { background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" };
+  const problem = next.length > 0 && next.length < 10 ? "Mínimo 10 caracteres" : again && again !== next ? "No coinciden" : "";
+
+  async function save() {
+    setBusy(true);
+    try {
+      localStorage.setItem("token", await changePassword(cur, next));
+      toast.success("Contraseña cambiada", { description: "En los demás dispositivos tendrás que volver a entrar." });
+      setOpen(false); setCur(""); setNext(""); setAgain("");
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-widest font-semibold mb-2" style={{ color: "var(--c-main)" }}>Seguridad</p>
+      {!open ? (
+        <button onClick={() => setOpen(true)} className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm"
+          style={{ background: "var(--surface-2)", border: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
+          <span>🔑 Cambiar la contraseña</span><span style={{ color: "var(--text-muted)" }}>→</span>
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <input type="password" autoComplete="current-password" placeholder="Contraseña actual" value={cur} onChange={e => setCur(e.target.value)} className={field} style={style} />
+          <input type="password" autoComplete="new-password" placeholder="Contraseña nueva (mín. 10)" value={next} onChange={e => setNext(e.target.value)} className={field} style={style} />
+          <input type="password" autoComplete="new-password" placeholder="Repite la nueva" value={again} onChange={e => setAgain(e.target.value)} className={field} style={style} />
+          {problem && <p className="text-xs" style={{ color: "#FF3B30" }}>{problem}</p>}
+          <div className="flex gap-2">
+            <button onClick={() => setOpen(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={style}>Cancelar</button>
+            <button onClick={save} disabled={busy || !cur || next.length < 10 || next !== again}
+              className="flex-1 py-2.5 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: "var(--c-main)", color: "#fff" }}>{busy ? "Guardando…" : "Cambiar"}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function GoalInput({
   label, value, unit, min, max, step = 1,
@@ -187,6 +235,8 @@ export default function SettingsModal() {
               })}
             </div>
           </div>
+
+          <PasswordSection />
 
           {/* ─ Debug ─ */}
           <div>

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import os
+import time
 
 from src.storage import db
 
@@ -69,9 +70,11 @@ def create_user(username, password):
 
 
 def set_user_password(username, password):
+    """New password; every login token issued before this moment stops working."""
     db.write_rows("users", [{
         "username": normalize_username(username),
         "password_hash": hash_password(password),
+        "tokens_valid_after": int(time.time()),
     }])
 
 

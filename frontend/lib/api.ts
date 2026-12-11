@@ -46,8 +46,23 @@ export async function login(username: string, password: string): Promise<string>
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
   });
+  if (res.status === 429) {  // too many failed attempts: the server says how long to wait
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail ?? "Demasiados intentos fallidos. Espera unos minutos.");
+  }
   if (!res.ok) throw new Error("Usuario o contraseña incorrectos");
   const data = await res.json();
+  return data.access_token;
+}
+
+/** Change your password; returns the new token (the other devices are signed out). */
+export async function changePassword(current: string, next: string): Promise<string> {
+  const res = await fetch(`${BASE}/auth/password`, {
+    method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: current, new_password: next }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo cambiar la contraseña");
   return data.access_token;
 }
 

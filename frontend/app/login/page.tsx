@@ -23,8 +23,8 @@ export default function LoginPage() {
       localStorage.setItem("username", username.trim().toLowerCase());
       api.sync(30).catch(() => {});
       router.replace("/");
-    } catch {
-      setError("Usuario o contraseña incorrectos");
+    } catch (e) {
+      setError((e as Error).message || "Usuario o contraseña incorrectos");
     } finally {
       setLoading(false);
     }
@@ -53,7 +53,7 @@ export default function LoginPage() {
         <div className="text-center mb-7">
           <div className="mx-auto -mb-2 w-fit"><MonsterScene kind="fit" size={230} /></div>
           <h1 className="text-5xl font-black leading-none" style={{ color: "var(--text-primary)" }}>
-            Monster<span style={{ color: "var(--c-hl)" }}>App</span>
+            Guarida
           </h1>
           <p className="text-sm mt-2" style={{ color: "var(--text-muted)" }}>Salud, dinero y casa, en un solo sitio</p>
         </div>

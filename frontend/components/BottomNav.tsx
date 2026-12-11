@@ -63,7 +63,7 @@ export default function BottomNav({ onSync }: { onSync: () => void }) {
               </div>
               <Link href="/" className="flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold"
                 style={{ background: "var(--c-main)", color: "#fff" }}>
-                <ArrowLeft size={16} /> Volver a Monster App
+                <ArrowLeft size={16} /> Volver a la Guarida
               </Link>
             </motion.div>
           </motion.div>

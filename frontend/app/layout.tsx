@@ -11,8 +11,8 @@ const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["lat
 const body = Instrument_Sans({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Monster App",
-  description: "Tu app personal: salud y entrenos (Monster Fit), y más módulos en camino",
+  title: "Guarida",
+  description: "Tu guarida: salud, dinero y compra en un solo sitio",
   manifest: "/manifest.json",
 };
 

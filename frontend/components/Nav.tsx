@@ -45,12 +45,12 @@ export default function Nav({ username, onSync, onLogout }: {
         style={{ background: "var(--bg-nav)", borderRight: "1px solid var(--border-col)" }}
       >
         {/* Logo */}
-        <Link href="/" title="Volver a Monster App" className="flex items-center gap-2.5 px-4 py-5 group" style={{ borderBottom: "1px solid var(--border-col)" }}>
+        <Link href="/" title="Volver a la Guarida" className="flex items-center gap-2.5 px-4 py-5 group" style={{ borderBottom: "1px solid var(--border-col)" }}>
           <MonsterLogo size={30} />
           <div>
             <span className="block text-sm font-black uppercase tracking-widest leading-none"
               style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main), 0 0 14px var(--c-main), 0 0 28px var(--c-main), 0 0 50px var(--c-glow)" }}>
-              Monster
+              Guarida
             </span>
             <span className="block text-xs font-black uppercase tracking-[0.3em] leading-none"
               style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl), 0 0 14px var(--c-glow)" }}>
@@ -109,11 +109,11 @@ export default function Nav({ username, onSync, onLogout }: {
       >
         <div className="flex items-center gap-2">
         <BackToApp variant="icon" />
-        <Link href="/" className="flex items-center gap-2" title="Volver a Monster App">
+        <Link href="/" className="flex items-center gap-2" title="Volver a la Guarida">
           <MonsterLogo size={24} />
           <span className="text-sm font-black uppercase tracking-widest"
             style={{ color: "var(--text-primary)", textShadow: "0 0 6px var(--c-main), 0 0 16px var(--c-main), 0 0 30px var(--c-glow)" }}>
-            Monster <span style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl), 0 0 12px var(--c-glow)" }}>Fit</span>
+            Guarida <span style={{ color: "var(--c-hl)", textShadow: "0 0 6px var(--c-hl), 0 0 12px var(--c-glow)" }}>Fit</span>
           </span>
         </Link>
         </div>

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from pydantic import BaseModel
 
 from src.api import claude_vision, groq_vision
+from src.nutrition import ideas as nutrition_ideas
 from src.api_server.deps import get_current_user
 from src.nutrition import foods, generic, service
 from src.nutrition.service import MEALS, NutritionError
@@ -108,6 +109,35 @@ def food_by_barcode(code: str, anything: bool = False, username: str = Depends(g
     if product is None:
         raise HTTPException(status_code=404, detail="No encuentro ese producto en las bases abiertas (Open Food/Pet/Beauty Facts).")
     return product
+
+
+@router.get("/ideas")
+def ideas(username: str = Depends(get_current_user)):
+    """Popular dishes and drinks + the user's most repeated foods."""
+    favorites = sorted(service.my_foods(username), key=lambda f: -(f.get("uses") or 0))[:6]
+    return {"popular": nutrition_ideas.POPULAR, "favorites": favorites}
+
+
+class IdeasIn(BaseModel):
+    meal: str = "comida"
+    kcal_goal: float = 2500
+
+
+@router.post("/ideas/generate")
+def generate_ideas(body: IdeasIn, username: str = Depends(get_current_user)):
+    """Ideas for this meal from what is at home and what is left of today's goal."""
+    from src.pantry import service as pantry
+    from src.storage import finance as households
+    totals = service.day(username, service.today())["totals"]
+    items = [i for i in pantry.list_items(households.household_of(username)) if i["quantity"] > 0]
+    names = [f"{i['name']} ({i['quantity']:g} {i['unit']})" for i in items]
+    try:
+        ideas_ = nutrition_ideas.suggest(names, body.meal, body.kcal_goal - totals["kcal"], max(0, 130 - totals["protein_g"]))  # 130 g: soft reference, not a stored goal
+    except Exception:
+        raise HTTPException(status_code=502, detail="El asistente no ha podido pensar ideas ahora mismo.")
+    if not ideas_:
+        raise HTTPException(status_code=502, detail="No he conseguido ideas esta vez; prueba otra vez.")
+    return {"ideas": ideas_, "pantry_items": len(items)}
 
 
 def _vision():

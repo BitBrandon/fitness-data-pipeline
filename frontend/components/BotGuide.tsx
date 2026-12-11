@@ -185,7 +185,7 @@ export default function BotGuide() {
   const displayText = isWelcome ? WELCOME_MSG : hint;
 
   return (
-    <div className="fixed z-50" style={{ left: pos.x, top: pos.y, userSelect: "none" }}>
+    <div className="fixed z-40" style={{ left: pos.x, top: pos.y, userSelect: "none" }}>
 
       {/* Bubble */}
       {visible && !dragging && (

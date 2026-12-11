@@ -3,17 +3,18 @@
 import { useBackClose } from "@/lib/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, Loader2, Minus, PencilLine, Plus, Search, Sparkles, Star, Trash2, Warehouse, X } from "lucide-react";
+import { Camera, Lightbulb, Loader2, Minus, PencilLine, Plus, Search, Sparkles, Star, Trash2, Warehouse, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
 import {
-  EntryPayload, Meal, MEAL_LABEL, MyFood, PhotoItem, Product, RecentFood, nutritionApi, scale, shrinkPhoto,
+  EntryPayload, GeneratedIdea, IdeaFood, Meal, MEAL_LABEL, MyFood, PhotoItem, Product, RecentFood, nutritionApi, scale, shrinkPhoto,
 } from "@/lib/nutrition";
 import { PantryItem, pantryApi, qty } from "@/lib/pantry";
+import { useSettings } from "@/lib/settings";
 import ScanButton from "./ScanButton";
 
-type Tab = "buscar" | "mios" | "despensa" | "foto" | "manual";
+type Tab = "buscar" | "ideas" | "mios" | "despensa" | "foto" | "manual";
 const MEALS: Meal[] = ["desayuno", "comida", "merienda", "cena", "picoteo"];
 
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
@@ -62,8 +63,8 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
-            {([["buscar", "Buscar", Search], ["mios", "Míos", Star], ["despensa", "Casa", Warehouse], ["foto", "Foto", Camera], ["manual", "A mano", PencilLine]] as const).map(([k, label, Icon]) => (
+          <div className="grid grid-cols-6 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
+            {([["buscar", "Buscar", Search], ["ideas", "Ideas", Lightbulb], ["mios", "Míos", Star], ["despensa", "Casa", Warehouse], ["foto", "Foto", Camera], ["manual", "A mano", PencilLine]] as const).map(([k, label, Icon]) => (
               <button key={k} onClick={() => setTab(k)} className="py-1.5 rounded-lg text-[11px] font-bold flex flex-col items-center gap-0.5"
                 style={tab === k ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>
                 <Icon size={15} /> {label}
@@ -78,6 +79,8 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
               ...base, name: (p.brand ? `${p.name} (${p.brand})` : p.name) + (count ? ` × ${count}` : ""),
               grams, ...scale(p, grams), source: p.generic ? "manual" : "off", code: p.code,
             }])} />}
+          {tab === "ideas" && <IdeasTab meal={meal} saving={saving}
+            onAdd={i => save([{ ...base, name: i.name, grams: i.grams, kcal: i.kcal, protein_g: i.protein_g, carbs_g: i.carbs_g, fat_g: i.fat_g, source: "manual" }])} />}
           {tab === "mios" && <MineTab date={date} meal={meal} inputStyle={inputStyle} onDone={() => { onSaved(); onClose(); }} />}
           {tab === "despensa" && <PantryTab date={date} meal={meal} onDone={() => { onSaved(); onClose(); }} />}
           {tab === "foto" && <PhotoTab enabled={photoEnabled} inputStyle={inputStyle} saving={saving}
@@ -92,6 +95,82 @@ export default function AddFoodSheet({ date, initialMeal, photoEnabled, onClose,
             }} />}
         </div>
       </motion.div>
+    </div>
+  );
+}
+
+// ── Ideas: what to eat — from what is at home, popular dishes, and your favourites ──
+function IdeasTab({ meal, saving, onAdd }: {
+  meal: Meal; saving: boolean;
+  onAdd: (i: { name: string; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number }) => void;
+}) {
+  const { accents } = useTheme();
+  const { settings } = useSettings();
+  const [data, setData] = useState<{ popular: IdeaFood[]; favorites: MyFood[] } | null>(null);
+  const [generated, setGenerated] = useState<GeneratedIdea[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [cat, setCat] = useState("Todo");
+
+  useEffect(() => { nutritionApi.ideas().then(setData).catch(() => setData({ popular: [], favorites: [] })); }, []);
+
+  async function generate() {
+    setLoading(true); setError("");
+    try { setGenerated((await nutritionApi.generateIdeas(meal, settings.kcalIntakeGoal)).ideas); }
+    catch (e) { setError((e as Error).message || "No he podido pensar ideas ahora mismo."); }
+    finally { setLoading(false); }
+  }
+
+  const Row = ({ name, sub, kcal, protein, onClick }: { name: string; sub?: string; kcal: number; protein: number; onClick: () => void }) => (
+    <div className="flex items-center gap-3 py-2.5" style={{ borderTop: "1px solid var(--border-col)" }}>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{name}</p>
+        {sub && <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{sub}</p>}
+        <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}><b style={{ color: accents.hl }}>{Math.round(kcal)} kcal</b> · P {Math.round(protein)} g</p>
+      </div>
+      <button onClick={onClick} disabled={saving} aria-label={`Añadir ${name}`} className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
+        style={{ background: accents.main, color: "#fff" }}><Plus size={18} /></button>
+    </div>
+  );
+
+  const cats = ["Todo", ...Array.from(new Set((data?.popular ?? []).map(p => p.category)))];
+  const popular = (data?.popular ?? []).filter(p => cat === "Todo" || p.category === cat);
+
+  return (
+    <div className="p-4 space-y-5">
+      <section className="space-y-2">
+        <p className="text-xs font-bold uppercase tracking-[0.12em]" style={{ color: "var(--text-muted)" }}>Con lo que tienes en casa</p>
+        <button onClick={generate} disabled={loading} className="w-full py-3 rounded-xl text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60"
+          style={{ background: "var(--surface-2)", color: "var(--text-primary)" }}>
+          {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} style={{ color: accents.hl }} />}
+          {generated ? "Dame otras ideas" : `Sugerir ideas para ${MEAL_LABEL[meal].toLowerCase()}`}
+        </button>
+        {error && <p className="text-xs" style={{ color: "#FF3B30" }}>{error}</p>}
+        {generated?.map((g, i) => (
+          <Row key={i} name={g.name} sub={g.why} kcal={g.kcal} protein={g.protein_g} onClick={() => onAdd(g)} />
+        ))}
+        {generated && <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>Ideas de una IA gratuita con valores aproximados: ajústalos si hace falta.</p>}
+      </section>
+
+      {(data?.favorites.length ?? 0) > 0 && (
+        <section className="space-y-0">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] mb-1" style={{ color: "var(--text-muted)" }}>Tus favoritos</p>
+          {data!.favorites.map(f => <Row key={f.food_id} name={f.name} kcal={f.kcal} protein={f.protein_g ?? 0}
+            onClick={() => onAdd({ name: f.name, grams: f.grams ?? 0, kcal: f.kcal, protein_g: f.protein_g ?? 0, carbs_g: f.carbs_g ?? 0, fat_g: f.fat_g ?? 0 })} />)}
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <p className="text-xs font-bold uppercase tracking-[0.12em]" style={{ color: "var(--text-muted)" }}>Populares</p>
+        <div className="flex gap-1.5 overflow-x-auto">
+          {cats.map(c => (
+            <button key={c} onClick={() => setCat(c)} className="text-xs px-3 py-1.5 rounded-full whitespace-nowrap"
+              style={cat === c ? { background: accents.main, color: "#fff" } : { background: "var(--surface-2)", color: "var(--text-muted)" }}>{c}</button>
+          ))}
+        </div>
+        <div>{popular.map(p => <Row key={p.name} name={p.name} sub={`${p.grams} g`} kcal={p.kcal} protein={p.protein_g} onClick={() => onAdd(p)} />)}</div>
+        <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>Valores medios aproximados.</p>
+      </section>
     </div>
   );
 }

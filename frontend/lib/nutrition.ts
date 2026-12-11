@@ -45,6 +45,8 @@ export type Weekly = {
 export type PhotoItem = { name: string; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 export type PhotoEstimate = { items: PhotoItem[]; notes: string };
 
+export type IdeaFood = { name: string; category: string; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+export type GeneratedIdea = { name: string; why: string; uses: string[]; grams: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 export type EntryPayload = Omit<FoodEntry, "entry_id" | "logged_at" | "code" | "grams"> & {
   grams: number | null; code?: string | null;
 };
@@ -114,6 +116,9 @@ export const nutritionApi = {
   repeatEntry: (entryId: string, date: string, meal: Meal, multiplier: number) =>
     send<{ entry_id: string }>("POST", `/nutrition/entries/${encodeURIComponent(entryId)}/repeat`, JSON.stringify({ date, meal, multiplier })),
   weekly: () => get<Weekly>("/nutrition/weekly"),
+  ideas: () => get<{ popular: IdeaFood[]; favorites: MyFood[] }>("/nutrition/ideas"),
+  generateIdeas: (meal: Meal, kcalGoal: number) =>
+    send<{ ideas: GeneratedIdea[]; pantry_items: number }>("POST", "/nutrition/ideas/generate", JSON.stringify({ meal, kcal_goal: kcalGoal }), true, 60_000),
   analyzePhoto: (photo: Blob, hint: string) => {
     const form = new FormData();
     form.append("photo", photo, "comida.jpg");

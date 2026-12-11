@@ -143,6 +143,59 @@ def set_checked(household_id, item_id, checked):
     return _public(item)
 
 
+def _tokens(text):
+    import unicodedata
+    folded = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+    return {t for t in re.findall(r"[a-z0-9]+", folded) if len(t) > 2}
+
+
+def match_items(household_id, names):
+    """For each name read from a ticket, the pantry product it most likely is (or None).
+    Tickets abbreviate, so a word counts if one starts with the other («ent» ~ «entera»)."""
+    items = [(i, _tokens(i["name"])) for i in repo.items(household_id)]
+    out = []
+    for name in names:
+        want, best, best_score = _tokens(name), None, 0.0
+        for item, have in items:
+            if not want or not have:
+                continue
+            hits = sum(1 for w in want if any(w.startswith(h) or h.startswith(w) for h in have))
+            score = hits / max(len(want), len(have))
+            if score > best_score:
+                best, best_score = item, score
+        out.append({"item_id": best["item_id"], "name": best["name"]} if best and best_score >= 0.5 else None)
+    return out
+
+
+def apply_receipt(household_id, username, lines, account_id=None, date=None):
+    """A reviewed ticket: stock goes up (existing product) or the product is created, prices are
+    remembered, the bought products leave the shopping list, and with an account the spending
+    goes to Finanzas. lines = [{item_id|None, name, quantity, total, category}]."""
+    date = date or datetime.now(LOCAL_TZ).date().isoformat()
+    updated, created, expense_lines = [], [], []
+    by_name = {i["name"].lower(): i for i in repo.items(household_id)}
+    for line in lines:
+        qty_ = _num(line.get("quantity") or 1, "las unidades", minimum=0.01)
+        total = _num(line.get("total"), "el importe")
+        item = repo.get(household_id, line["item_id"]) if line.get("item_id") else by_name.get(str(line.get("name", "")).strip().lower())
+        if item is None:
+            item_id = save_item(household_id, {"name": line.get("name"), "category": line.get("category") or "Otros",
+                                               "quantity": 0})
+            item = repo.get(household_id, item_id)
+            created.append(item["name"])
+        else:
+            updated.append(item["name"])
+        item["quantity"] = round(item["quantity"] + qty_, 2)
+        if total:
+            item["price"] = round(total / qty_, 2)
+            expense_lines.append({"item_id": item["item_id"], "amount": total})
+        item.update(on_list=0, checked=0, to_buy=1, last_bought=date, updated_at=_now())
+        repo.save(household_id, [item])
+        by_name[item["name"].lower()] = item
+    expenses = record_expense(household_id, username, expense_lines, account_id, date) if account_id and expense_lines else []
+    return {"updated": updated, "created": created, "expenses": expenses}
+
+
 def _template_public(t):
     return {"template_id": t["template_id"], "name": t["name"], "items": json.loads(t["items"] or "[]")}
 
@@ -237,7 +290,7 @@ def finish_shopping(household_id, username=None, prices=None, account_id=None):
     return {"bought": [i["name"] for i in bought], "expenses": expenses}
 
 
-def consume(household_id, username, item_id, amount, date, meal, kcal=None):
+def consume(household_id, username, item_id, amount, date, meal, kcal=None, deduct=True):
     """Eat something from the pantry: log it in Monster Fit's meals and take it out of stock."""
     item = _get(household_id, item_id)
     amount = _num(amount, "la cantidad", required=True, minimum=0.01)
@@ -255,5 +308,7 @@ def consume(household_id, username, item_id, amount, date, meal, kcal=None):
         "grams": grams, "kcal": total_kcal, "protein_g": per("protein_per_unit"), "carbs_g": per("carbs_per_unit"),
         "fat_g": per("fat_per_unit"), "source": "despensa", "code": item["code"],
     })
+    if not deduct:  # e.g. 2 slices of a packet of cheese: log the meal, leave the stock alone
+        return {"entry_id": entry_id, "item": _public(item), "added_to_list": False}
     result = adjust(household_id, item_id, -amount)
     return {"entry_id": entry_id, **result}

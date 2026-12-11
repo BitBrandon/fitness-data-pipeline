@@ -13,6 +13,11 @@ export type PantryItem = {
   low: boolean;
 };
 export type Template = { template_id: string; name: string; items: { item_id: string; to_buy: number }[] };
+export type ReceiptLine = {
+  name: string; quantity: number | null; total: number | null; category: string;
+  match: { item_id: string; name: string } | null;
+};
+export type Receipt = { store: string | null; date: string | null; total: number | null; items: ReceiptLine[]; notes: string };
 export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
 export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy"> & { to_buy?: number | null };
 
@@ -59,6 +64,24 @@ export const pantryApi = {
     send<PantryItem>("POST", `/pantry/items/${id(itemId)}/list`, { on_list, to_buy }),
   check: (itemId: string, checked: boolean) => send<PantryItem>("POST", `/pantry/items/${id(itemId)}/check`, { checked }),
   /** prices: price per unit by item; with accountId the spending is also written in Monster Finanzas. */
+  /** Photo of a ticket → its lines (nothing is saved yet). */
+  readReceipt: async (photo: Blob): Promise<Receipt> => {
+    const form = new FormData();
+    form.append("photo", photo, "ticket.jpg");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120_000);
+    try {
+      const res = await fetch(`${BASE}/pantry/receipt`, { method: "POST", body: form, headers: authHeaders(), signal: controller.signal });
+      if (res.status === 401) { localStorage.removeItem("token"); window.location.href = "/login"; throw new Error("Sesión caducada"); }
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? `Error ${res.status}`);
+      return res.json();
+    } catch (err) {
+      if ((err as Error).name === "AbortError") throw new Error("El ticket tarda demasiado en leerse");
+      throw err;
+    } finally { clearTimeout(timeout); }
+  },
+  applyReceipt: (lines: { item_id: string | null; name: string; quantity: number; total: number | null; category: string }[], accountId?: string, date?: string | null) =>
+    send<{ updated: string[]; created: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/receipt/apply", { lines, account_id: accountId, date }),
   templates: () => get<Template[]>("/pantry/templates"),
   saveTemplate: (templateId: string, name: string, items: { item_id: string; to_buy: number }[]) =>
     send<{ template_id: string }>("PUT", `/pantry/templates/${id(templateId)}`, { name, items }),
@@ -68,6 +91,6 @@ export const pantryApi = {
     send<{ bought: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/finish", { prices, account_id: accountId }),
   expense: (lines: { item_id: string; amount: number }[], accountId: string) =>
     send<{ expenses: { category: string; amount: number }[] }>("POST", "/pantry/expense", { lines, account_id: accountId }),
-  consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number) =>
-    send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal }),
+  consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number, deduct = true) =>
+    send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal, deduct }),
 };

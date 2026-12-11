@@ -161,6 +161,7 @@ _FOODS = [
     ("Espaguetis a la boloñesa", 150, 7.5, 18, 5, "plato", 350, "pasta carne tomate"),
     ("Sopa de pollo con fideos", 40, 3, 4.5, 1, "plato", 350, ""),
     ("Crema de verduras", 45, 1.3, 6, 1.8, "plato", 300, "puré calabacín"),
+    ("Lomo embuchado", 380, 48, 1, 20, "loncha", 6, "lomo curado embutido fiambre"),
     ("Sándwich mixto", 268, 12, 28, 12, "sándwich", 150, ""),
 ]
 

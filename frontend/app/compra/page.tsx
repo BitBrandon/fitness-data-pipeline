@@ -1,11 +1,11 @@
 "use client";
 // Lista de la compra + despensa. Made for the phone in the shop: big tick boxes, instant updates.
 import { useBackClose } from "@/lib/useBackClose";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Loader2, Minus, Plus, Search, ShoppingCart, Star, X } from "lucide-react";
+import { Check, Loader2, Minus, Plus, Receipt as ReceiptIcon, Search, ShoppingCart, Star, X } from "lucide-react";
 import BackToApp from "@/components/launcher/BackToApp";
 import { toast } from "sonner";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -14,10 +14,10 @@ import ThemePicker from "@/components/ThemePicker";
 import { Actions, Field, Sheet, inputClass, inputStyle } from "@/components/finance/Sheet";
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
-import { Product, nutritionApi } from "@/lib/nutrition";
+import { Product, nutritionApi, shrinkPhoto } from "@/lib/nutrition";
 import { Account, financeApi } from "@/lib/finance";
 import ScanButton from "@/components/meals/ScanButton";
-import { PantryData, PantryItem, Template, pantryApi, qty } from "@/lib/pantry";
+import { PantryData, PantryItem, Receipt, Template, pantryApi, qty } from "@/lib/pantry";
 
 type Tab = "lista" | "despensa";
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
@@ -41,6 +41,9 @@ export default function CompraPage() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [scanned, setScanned] = useState<Product | null>(null);
   const [savingList, setSavingList] = useState(false);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [reading, setReading] = useState(false);
+  const ticketRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => pantryApi.items().then(setData).catch(() => toast.error("No se pudo cargar la lista", { description: "¿Hay conexión?" })), []);
   const loadTemplates = useCallback(() => pantryApi.templates().then(setTemplates).catch(() => {}), []);
@@ -89,6 +92,14 @@ export default function CompraPage() {
       toast.error((e as Error).message || "No se pudo buscar el código", { description: code });
       setEditing({ unit: "ud", category: "Otros", quantity: 0, on_list: true, to_buy: 1, code });
     }
+  }
+
+  async function onTicket(file: File | undefined) {
+    if (!file) return;
+    setReading(true);
+    try { setReceipt(await pantryApi.readReceipt(await shrinkPhoto(file, 2400))); }
+    catch (e) { toast.error((e as Error).message || "No se pudo leer el ticket"); }
+    finally { setReading(false); if (ticketRef.current) ticketRef.current.value = ""; }
   }
 
   async function useTemplate(t: Template) {
@@ -219,6 +230,14 @@ export default function CompraPage() {
               )}
             </div>
 
+            <input ref={ticketRef} type="file" accept="image/*" className="hidden" onChange={e => onTicket(e.target.files?.[0])} />
+            <button onClick={() => ticketRef.current?.click()} disabled={reading}
+              className="w-full py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{ ...card, color: "var(--text-primary)" }}>
+              {reading ? <Loader2 size={16} className="animate-spin" /> : <ReceiptIcon size={16} style={{ color: accents.hl }} />}
+              {reading ? "Leyendo el ticket…" : "Subir el ticket de la compra"}
+            </button>
+
             {(templates.length > 0 || list.length > 0) && (
               <div className="rounded-2xl p-3 space-y-2" style={card}>
                 <p className="text-xs font-bold flex items-center gap-1.5" style={{ color: "var(--text-primary)" }}><Star size={13} style={{ color: accents.hl }} /> Listas habituales</p>
@@ -336,6 +355,8 @@ export default function CompraPage() {
         </div>
       )}
 
+      {receipt && <ReceiptSheet receipt={receipt} items={data.items} categories={data.categories} onClose={() => setReceipt(null)}
+        onDone={() => { setReceipt(null); load(); }} />}
       {finishOpen && <FinishSheet items={inCart} money={money} onClose={() => setFinishOpen(false)}
         onDone={() => { setFinishOpen(false); load(); }} />}
       {editing && <ItemSheet value={editing} data={data} product={scanned} onClose={() => { setEditing(null); setScanned(null); }} onSaved={() => { setEditing(null); setScanned(null); load(); }} />}
@@ -566,6 +587,104 @@ function FinishSheet({ items, money, onClose, onDone }: {
         </div>
       )}
       <Actions onCancel={onClose} onSave={finish} saving={saving} saveLabel="Terminar compra" />
+    </Sheet>
+  );
+}
+
+/** A ticket read by the AI: review each line, fix what is wrong, then it updates the pantry (and Finanzas). */
+function ReceiptSheet({ receipt, items, categories, onClose, onDone }: {
+  receipt: Receipt; items: PantryItem[]; categories: string[]; onClose: () => void; onDone: () => void;
+}) {
+  useBackClose(onClose);
+  type L = { use: boolean; name: string; qty: string; total: string; category: string; itemId: string };
+  const txt = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
+  const [lines, setLines] = useState<L[]>(() => receipt.items.map(l => ({
+    use: true, name: l.match?.name ?? l.name, qty: txt(l.quantity ?? 1), total: txt(l.total), category: l.category, itemId: l.match?.item_id ?? "",
+  })));
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [account, setAccount] = useState("");
+  const [toFinanzas, setToFinanzas] = useState(true);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    financeApi.setup().then(s => { const a = s.accounts.filter(x => !x.archived); setAccounts(a); setAccount(a[0]?.account_id ?? ""); }).catch(() => {});
+  }, []);
+  const num = (t: string) => { const x = Number(t.replace(",", ".")); return t.trim() && Number.isFinite(x) && x >= 0 ? x : null; };
+  const set = (i: number, patch: Partial<L>) => setLines(ls => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+  const used = lines.filter(l => l.use);
+  const sum = Math.round(used.reduce((a, l) => a + (num(l.total) ?? 0), 0) * 100) / 100;
+  const missing = used.filter(l => !l.name.trim() || num(l.qty) == null || !num(l.qty) || num(l.total) == null).length;
+  const diff = receipt.total != null ? Math.round((receipt.total - sum) * 100) / 100 : null;
+  const money = (v: number) => v.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+  const small = "rounded-lg px-2 py-1.5 text-sm outline-none";
+
+  async function confirm() {
+    setSaving(true);
+    try {
+      const r = await pantryApi.applyReceipt(used.map(l => ({
+        item_id: l.itemId || null, name: l.name.trim(), quantity: num(l.qty) ?? 1, total: num(l.total), category: l.category,
+      })), toFinanzas && account ? account : undefined, receipt.date);
+      toast.success(`Ticket guardado: ${r.updated.length} actualizados, ${r.created.length} nuevos`,
+        { description: r.expenses.length ? r.expenses.map(e => `${e.category}: ${money(e.amount)}`).join(" · ") : undefined });
+      onDone();
+    } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo guardar el ticket"); setSaving(false); }
+  }
+
+  return (
+    <Sheet title="Ticket de la compra" onClose={onClose}>
+      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        {[receipt.store, receipt.date && new Date(`${receipt.date}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" }),
+          receipt.total != null && `total ${money(receipt.total)}`].filter(Boolean).join(" · ") || "No he podido leer los datos de cabecera"}
+      </p>
+      {receipt.notes && <p className="text-[11px] rounded-lg p-2" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>{receipt.notes}</p>}
+      {lines.length === 0 && <p className="text-sm" style={{ color: "var(--text-muted)" }}>No he encontrado productos. Prueba con una foto más recta y con más luz.</p>}
+      <div className="space-y-2">
+        {lines.map((l, i) => {
+          const bad = l.use && (num(l.qty) == null || !num(l.qty) || num(l.total) == null || !l.name.trim());
+          return (
+            <div key={i} className="rounded-xl p-2 space-y-1.5" style={{ background: "var(--surface-2)", opacity: l.use ? 1 : 0.45, border: `1px solid ${bad ? "#FF3B30" : "transparent"}` }}>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" checked={l.use} onChange={e => set(i, { use: e.target.checked })} className="w-4 h-4 shrink-0" aria-label="Incluir" />
+                <input value={l.name} onChange={e => set(i, { name: e.target.value, itemId: "" })} className={small + " flex-1 min-w-0"} style={inputStyle} />
+              </div>
+              <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 items-center">
+                <input value={l.qty} onChange={e => set(i, { qty: e.target.value })} inputMode="decimal" aria-label="Unidades" className={small + " text-center"} style={inputStyle} />
+                <input value={l.total} onChange={e => set(i, { total: e.target.value })} inputMode="decimal" placeholder="€ línea" aria-label="Importe" className={small} style={inputStyle} />
+                <select value={l.itemId} onChange={e => { const it = items.find(x => x.item_id === e.target.value); set(i, { itemId: e.target.value, ...(it ? { name: it.name, category: it.category } : {}) }); }}
+                  className={small + " min-w-0"} style={inputStyle}>
+                  <option value="">{l.itemId ? "" : "Producto nuevo"}</option>
+                  {items.map(it => <option key={it.item_id} value={it.item_id}>{it.name}</option>)}
+                </select>
+              </div>
+              {!l.itemId && l.use && (
+                <select value={l.category} onChange={e => set(i, { category: e.target.value })} className={small + " w-full"} style={inputStyle}>
+                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="text-sm space-y-0.5">
+        <div className="flex justify-between font-black" style={{ color: "var(--text-primary)" }}><span>Suma de las líneas</span><span>{money(sum)}</span></div>
+        {diff != null && Math.abs(diff) > 0.009 && (
+          <p className="text-xs" style={{ color: "#FF9F0A" }}>El ticket dice {money(receipt.total!)}: {diff > 0 ? `faltan ${money(diff)}` : `sobran ${money(-diff)}`}. Revisa las líneas.</p>
+        )}
+        {missing > 0 && <p className="text-xs" style={{ color: "#FF3B30" }}>{missing} línea(s) sin unidades o importe (en rojo).</p>}
+      </div>
+      {accounts.length > 0 && sum > 0 && (
+        <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
+          <label className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+            <input type="checkbox" checked={toFinanzas} onChange={e => setToFinanzas(e.target.checked)} className="w-4 h-4" />
+            Apuntar el gasto en Finanzas
+          </label>
+          {toFinanzas && accounts.length > 1 && (
+            <select value={account} onChange={e => setAccount(e.target.value)} className={inputClass} style={inputStyle}>
+              {accounts.map(a => <option key={a.account_id} value={a.account_id}>{a.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+      <Actions onCancel={onClose} onSave={confirm} saving={saving} disabled={used.length === 0 || missing > 0} saveLabel="Guardar ticket" />
     </Sheet>
   );
 }

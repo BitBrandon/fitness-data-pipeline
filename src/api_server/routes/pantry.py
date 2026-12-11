@@ -5,6 +5,10 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from fastapi import File, UploadFile
+
+from src.api import receipt_vision
+from src.api.claude_vision import VisionError
 from src.api_server.deps import get_current_user
 from src.nutrition.service import NutritionError
 from src.pantry import service
@@ -61,6 +65,7 @@ class ConsumeIn(BaseModel):
     date: str
     meal: str
     kcal: Optional[float] = None  # only when the product has no calories per unit
+    deduct: bool = True           # False: log the meal without taking it out of the pantry
 
 
 @router.get("/items")
@@ -128,6 +133,44 @@ def apply_template(template_id: str, h=Depends(household)):
     return _run(service.apply_template, h[0], template_id)
 
 
+@router.post("/receipt")
+async def read_receipt(photo: UploadFile = File(...), h=Depends(household)):
+    """Photo of a supermarket ticket → its lines, each matched with a product we already have. Nothing is saved."""
+    if not receipt_vision.available():
+        raise HTTPException(status_code=503, detail="Leer tickets necesita la clave de Groq (GROQ_API_KEY).")
+    image = await photo.read(receipt_vision.MAX_BYTES + 1)
+    try:
+        receipt = receipt_vision.read_receipt(image, photo.content_type or "", service.CATEGORIES)
+    except VisionError as e:
+        raise HTTPException(status_code=400 if "Formato" in str(e) or "pesa" in str(e) else 502, detail=str(e))
+    matches = service.match_items(h[0], [i.name for i in receipt.items])
+    result = receipt.model_dump()
+    for line, match in zip(result["items"], matches):
+        line["match"] = match
+        if line.get("category") not in service.CATEGORIES:
+            line["category"] = "Otros"
+    return result
+
+
+class ReceiptLineIn(BaseModel):
+    item_id: Optional[str] = None
+    name: str
+    quantity: float = 1
+    total: Optional[float] = None
+    category: Optional[str] = None
+
+
+class ReceiptIn(BaseModel):
+    lines: list[ReceiptLineIn]
+    account_id: Optional[str] = None
+    date: Optional[str] = None
+
+
+@router.post("/receipt/apply")
+def apply_receipt(body: ReceiptIn, h=Depends(household)):
+    return _run(service.apply_receipt, h[0], h[1], [l.model_dump() for l in body.lines], body.account_id, body.date)
+
+
 class FinishIn(BaseModel):
     prices: dict[str, float] = {}      # item_id -> price per unit
     account_id: Optional[str] = None   # set to also write the spending in Finanzas
@@ -159,4 +202,4 @@ def expense(body: ExpenseIn, h=Depends(household)):
 @router.post("/items/{item_id}/consume")
 def consume(item_id: str, body: ConsumeIn, h=Depends(household)):
     """Eat it: logs the food in the meal log (Monster Fit) and takes it out of the pantry."""
-    return _run(service.consume, h[0], h[1], item_id, body.amount, body.date, body.meal, body.kcal)
+    return _run(service.consume, h[0], h[1], item_id, body.amount, body.date, body.meal, body.kcal, body.deduct)

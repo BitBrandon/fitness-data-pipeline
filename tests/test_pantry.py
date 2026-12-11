@@ -80,6 +80,20 @@ class PantryTest(TempDbTest):
         with self.assertRaises(PantryError):
             service.save_template(H, {"name": "Vacía", "items": []})
 
+    def test_receipt_updates_stock_creates_products_and_logs_the_spending(self):
+        from src.finance import service as finance
+        account = finance.save_account(H, {"name": "Cuenta", "initial_balance": 0})
+        milk = self.item("Leche entera", category="Lácteos y huevos", quantity=1, on_list=True, to_buy=6)
+        self.assertEqual(service.match_items(H, ["LECHE ENT. HACENDADO", "Pienso gato"]), [{"item_id": milk, "name": "Leche entera"}, None])
+        r = service.apply_receipt(H, "brandon", [
+            {"item_id": milk, "name": "Leche entera", "quantity": 6, "total": 5.4, "category": "Lácteos y huevos"},
+            {"name": "Pienso gato", "quantity": 1, "total": 12.5, "category": "Mascotas"},
+        ], account, "2026-12-11")
+        self.assertEqual((r["updated"], r["created"]), (["Leche entera"], ["Pienso gato"]))
+        self.assertEqual((self.get(milk)["quantity"], self.get(milk)["price"], self.get(milk)["on_list"]), (7, 0.9, False))
+        self.assertEqual(sorted(e["category"] for e in r["expenses"]), ["Mascotas", "Supermercado"])
+        self.assertEqual(sorted(m["amount"] for m in __import__("src.storage.finance", fromlist=["x"]).movements(H, limit=10)), [-12.5, -5.4])
+
     def test_below_minimum_goes_back_on_the_list(self):
         milk = self.item("Leche", quantity=3, min_quantity=2)
         r = service.adjust(H, milk, -1)

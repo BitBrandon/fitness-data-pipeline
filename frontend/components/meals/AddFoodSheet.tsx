@@ -392,8 +392,11 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<PantryItem | null>(null);
   const [amount, setAmount] = useState(1);
+  const [amountText, setAmountText] = useState("1");
+  const [deduct, setDeduct] = useState(true);
   const [kcal, setKcal] = useState("");
   const [saving, setSaving] = useState(false);
+  const setAmt = (v: number) => { const r = Math.round(v * 100) / 100; setAmount(r); setAmountText(String(r).replace(".", ",")); };
 
   useEffect(() => {
     pantryApi.items().then(d => setItems(d.items.filter(i => i.quantity > 0))).catch(() => setItems([]));
@@ -409,8 +412,8 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
       if (!picked) return;
       setSaving(true);
       try {
-        const r = await pantryApi.consume(picked.item_id, amount, date, meal, total == null ? manualKcal ?? undefined : undefined);
-        toast.success(`${picked.name} apuntado`, { description: `Quedan ${qty(r.item.quantity, r.item.unit)} en casa${r.added_to_list ? " · añadido a la lista de la compra" : ""}` });
+        const r = await pantryApi.consume(picked.item_id, amount, date, meal, total == null ? manualKcal ?? undefined : undefined, deduct);
+        toast.success(`${picked.name} apuntado`, { description: deduct ? `Quedan ${qty(r.item.quantity, r.item.unit)} en casa${r.added_to_list ? " · añadido a la lista de la compra" : ""}` : "La despensa se queda como estaba" });
         onDone();
       } catch (e) {
         toast.error(e instanceof ValidationError ? e.message : "No se pudo apuntar");
@@ -424,12 +427,18 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>En casa: {qty(picked.quantity, picked.unit)}</p>
         </div>
         <div className="flex items-center justify-center gap-4">
-          <button onClick={() => setAmount(a => Math.max(step, a - step))} className="w-11 h-11 rounded-xl flex items-center justify-center"
+          <button onClick={() => setAmt(Math.max(deduct ? step : 0.05, amount - (deduct ? step : step === 1 ? 0.5 : step)))} className="w-11 h-11 rounded-xl flex items-center justify-center"
             style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Menos"><Minus size={18} /></button>
-          <span className="text-3xl font-black tabular-nums w-28 text-center" style={{ color: "var(--text-primary)" }}>{qty(amount, picked.unit)}</span>
-          <button onClick={() => setAmount(a => Math.min(picked.quantity, a + step))} className="w-11 h-11 rounded-xl flex items-center justify-center"
+          <input value={amountText} inputMode="decimal" aria-label="Cantidad"
+            onChange={e => { setAmountText(e.target.value); const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) setAmount(v); }}
+            className="text-3xl font-black tabular-nums w-28 text-center bg-transparent outline-none" style={{ color: "var(--text-primary)" }} />
+          <button onClick={() => setAmt(deduct ? Math.min(picked.quantity, amount + step) : amount + (step === 1 ? 0.5 : step))} className="w-11 h-11 rounded-xl flex items-center justify-center"
             style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Más"><Plus size={18} /></button>
         </div>
+        <label className="flex items-center justify-center gap-2 text-xs" style={{ color: "var(--text-muted)" }}>
+          <input type="checkbox" checked={deduct} onChange={e => { setDeduct(e.target.checked); localStorage.setItem(`deduct:${picked.item_id}`, e.target.checked ? "1" : "0"); }} className="w-4 h-4" />
+          Quitarlo de la despensa
+        </label>
         {total != null ? (
           <p className="text-center text-sm" style={{ color: "var(--text-muted)" }}><b style={{ color: accents.hl }}>{total} kcal</b>
             {picked.protein_per_unit != null && ` · P ${Math.round(picked.protein_per_unit * amount)} g`}</p>
@@ -443,7 +452,7 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
           <button onClick={() => setPicked(null)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={inputStyle}>Volver</button>
           <button onClick={consume} disabled={saving || (total == null && manualKcal == null)}
             className="flex-1 py-3 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>
-            {saving ? "Guardando…" : "Apuntar y descontar"}
+            {saving ? "Guardando…" : deduct ? "Apuntar y descontar" : "Apuntar"}
           </button>
         </div>
       </div>
@@ -461,7 +470,7 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
         </p>
       )}
       {shown.map(i => (
-        <button key={i.item_id} onClick={() => { setPicked(i); setAmount(i.unit === "g" || i.unit === "ml" ? Math.min(100, i.quantity) : 1); setKcal(""); }}
+        <button key={i.item_id} onClick={() => { setPicked(i); setAmt(i.unit === "g" || i.unit === "ml" ? Math.min(100, i.quantity) : 1); setKcal(""); setDeduct(localStorage.getItem(`deduct:${i.item_id}`) !== "0"); }}
           className="w-full text-left flex items-center gap-3 py-2 px-1 rounded-lg row-hover">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{i.name}</p>

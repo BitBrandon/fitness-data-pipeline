@@ -11,7 +11,7 @@ from src.api import receipt_vision
 from src.api.claude_vision import VisionError
 from src.api_server.deps import get_current_user
 from src.nutrition.service import NutritionError
-from src.pantry import service
+from src.pantry import plan, service
 from src.pantry.service import PantryError
 from src.storage import finance as households
 from src.storage import pantry as repo
@@ -169,6 +169,76 @@ class ReceiptIn(BaseModel):
 @router.post("/receipt/apply")
 def apply_receipt(body: ReceiptIn, h=Depends(household)):
     return _run(service.apply_receipt, h[0], h[1], [l.model_dump() for l in body.lines], body.account_id, body.date)
+
+
+# ── Weekly menu ───────────────────────────────────────────────────────────────
+
+def _llm(fn, *args, **kwargs):
+    """Like _run, but the AI being down is a 502, not a crash."""
+    try:
+        return _run(fn, *args, **kwargs)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=502, detail="El asistente no ha podido hacerlo ahora mismo; prueba en un momento.")
+
+
+class PlanIn(BaseModel):
+    start: str
+    days: int = 7
+    people: int = 1
+    kcal_goal: float = 2500
+
+
+class SlotIn(BaseModel):
+    date: str
+    meal: str
+    people: int = 1
+    kcal_goal: float = 2500
+
+
+class ShoppingLineIn(BaseModel):
+    name: str
+    unit: str = "ud"
+    category: Optional[str] = None
+    item_id: Optional[str] = None
+    to_buy: float = 1
+
+
+@router.get("/plan")
+def get_plan(start: str, days: int = 7, h=Depends(household)):
+    from datetime import date, timedelta
+    end = (date.fromisoformat(start) + timedelta(days=max(1, min(days, 31)) - 1)).isoformat()
+    return {"plan": plan.get_plan(h[0], start, end)}
+
+
+@router.post("/plan/generate")
+def generate_plan(body: PlanIn, h=Depends(household)):
+    return {"slots": _llm(plan.generate_week, h[0], body.start, max(1, min(body.days, 14)), max(1, min(body.people, 6)), body.kcal_goal)}
+
+
+@router.post("/plan/slot/regenerate")
+def regenerate_slot(body: SlotIn, h=Depends(household)):
+    _llm(plan.regenerate_slot, h[0], body.date, body.meal, max(1, min(body.people, 6)), body.kcal_goal)
+    return {"ok": True}
+
+
+@router.delete("/plan/slot")
+def delete_slot(date: str, meal: str, h=Depends(household)):
+    _run(plan.delete_slot, h[0], date, meal)
+    return {"deleted": f"{date}/{meal}"}
+
+
+@router.get("/plan/shopping")
+def plan_shopping(start: str, days: int = 7, h=Depends(household)):
+    from datetime import date, timedelta
+    end = (date.fromisoformat(start) + timedelta(days=max(1, min(days, 31)) - 1)).isoformat()
+    return {"lines": plan.shopping_preview(h[0], start, end)}
+
+
+@router.post("/plan/shopping/apply")
+def apply_plan_shopping(lines: list[ShoppingLineIn], h=Depends(household)):
+    return _run(plan.apply_shopping, h[0], [l.model_dump() for l in lines])
 
 
 class FinishIn(BaseModel):

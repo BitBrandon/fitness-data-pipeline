@@ -125,6 +125,11 @@ TABLES = {
          "fat_per_unit", "code", "last_bought", "updated_at", "price"],
         ["household_id", "item_id"],
     ),
+    # Weekly menu: one dish per day and meal; ingredients is JSON [{name, quantity, unit, category}]
+    "meal_plan": (
+        ["household_id", "date", "meal", "dish", "ingredients", "kcal", "protein_g", "updated_at"],
+        ["household_id", "date", "meal"],
+    ),
     # Lists made once and used again ("la compra de siempre"); items is JSON [{item_id, to_buy}]
     "shopping_templates": (
         ["household_id", "template_id", "name", "items", "updated_at"],
@@ -137,7 +142,7 @@ _TEXT_COLUMNS = {"username", "password_hash", "csv_path", "hevy_api_key", "user_
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
                  "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",
                  "entry_id", "meal", "code", "logged_at",
-                 "household_id", "account_id", "owner", "category_id", "icon", "movement_id", "template_id", "items",
+                 "household_id", "account_id", "owner", "category_id", "icon", "movement_id", "template_id", "items", "dish", "ingredients",
                  "concept", "paid_by", "note", "import_hash", "created_at", "sub_id", "period",
                  "next_date", "goal_id", "deadline", "item_id", "category", "unit", "last_bought", "food_id", "last_used"}
 

@@ -20,7 +20,7 @@ def _get_client() -> OpenAI:
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
-def chat(system: str, user: str, model: str | None = None) -> str:
+def chat(system: str, user: str, model: str | None = None, max_tokens: int = 2000) -> str:
     client = _get_client()
     response = client.chat.completions.create(
         model=model or os.getenv("GROQ_MODEL", DEFAULT_MODEL),
@@ -29,7 +29,7 @@ def chat(system: str, user: str, model: str | None = None) -> str:
             {"role": "user",   "content": user},
         ],
         # gpt-oss reasons before answering: leave room for it, keep the reasoning short
-        max_tokens=2000,
+        max_tokens=max_tokens,
         reasoning_effort="low",
     )
     return (response.choices[0].message.content or "").strip()

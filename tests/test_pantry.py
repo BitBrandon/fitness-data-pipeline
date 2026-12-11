@@ -94,6 +94,32 @@ class PantryTest(TempDbTest):
         self.assertEqual(sorted(e["category"] for e in r["expenses"]), ["Mascotas", "Supermercado"])
         self.assertEqual(sorted(m["amount"] for m in __import__("src.storage.finance", fromlist=["x"]).movements(H, limit=10)), [-12.5, -5.4])
 
+    def test_weekly_menu_turns_into_a_shopping_list(self):
+        import json
+        from src.pantry import plan
+        eggs = self.item("Huevos", category="Lácteos y huevos", unit="ud", quantity=4)
+        self.item("Arroz", category="Despensa", unit="paquete", quantity=1)
+        reply = {"days": [{"date": "2026-12-14", "meals": {
+            "comida": {"name": "Arroz con huevo", "kcal": 600, "protein_g": 25, "ingredients": [
+                {"name": "huevos", "quantity": 6, "unit": "ud", "category": "Lácteos y huevos"},
+                {"name": "arroz", "quantity": 150, "unit": "g", "category": "Despensa"}]},
+            "cena": {"name": "Ensalada de pollo", "kcal": 400, "protein_g": 35, "ingredients": [
+                {"name": "pechuga de pollo", "quantity": 300, "unit": "g", "category": "Carne y pescado"}]}}}]}
+        with mock.patch.object(plan, "chat", return_value="Aquí tienes: " + json.dumps(reply)):
+            self.assertEqual(plan.generate_week(H, "2026-12-14", days=1), 2)
+        got = plan.get_plan(H, "2026-12-14", "2026-12-14")
+        self.assertEqual([g["dish"] for g in got], ["Arroz con huevo", "Ensalada de pollo"])
+        lines = {l["name"].lower(): l for l in plan.shopping_preview(H, "2026-12-14", "2026-12-14")}
+        self.assertEqual((lines["huevos"]["status"], lines["huevos"]["to_buy"]), ("falta", 2))      # needs 6, has 4
+        self.assertEqual(lines["arroz"]["status"], "revisar")                                         # g vs paquete
+        self.assertEqual((lines["pechuga de pollo"]["status"], lines["pechuga de pollo"]["item_id"]), ("falta", None))
+        plan.apply_shopping(H, [{"name": "huevos", "item_id": eggs, "to_buy": 2},
+                                {"name": "Pechuga de pollo", "unit": "g", "category": "Carne y pescado", "to_buy": 300}])
+        on_list = {i["name"]: i["to_buy"] for i in service.list_items(H) if i["on_list"]}
+        self.assertEqual(on_list, {"Huevos": 2, "Pechuga de pollo": 300})
+        plan.delete_slot(H, "2026-12-14", "cena")
+        self.assertEqual(len(plan.get_plan(H, "2026-12-14", "2026-12-14")), 1)
+
     def test_below_minimum_goes_back_on_the_list(self):
         milk = self.item("Leche", quantity=3, min_quantity=2)
         r = service.adjust(H, milk, -1)

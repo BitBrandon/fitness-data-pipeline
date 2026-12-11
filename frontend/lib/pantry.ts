@@ -18,6 +18,12 @@ export type ReceiptLine = {
   match: { item_id: string; name: string } | null;
 };
 export type Receipt = { store: string | null; date: string | null; total: number | null; items: ReceiptLine[]; notes: string };
+export type PlanIngredient = { name: string; quantity: number; unit: string; category: string };
+export type PlanSlot = { date: string; meal: "comida" | "cena"; dish: string; kcal: number; protein_g: number; ingredients: PlanIngredient[] };
+export type ShoppingLine = {
+  name: string; unit: string; category: string; needed: number; item_id: string | null; have: number; have_unit: string | null;
+  on_list: boolean; to_buy: number; status: "falta" | "suficiente" | "revisar"; checked: boolean;
+};
 export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
 export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy"> & { to_buy?: number | null };
 
@@ -82,6 +88,15 @@ export const pantryApi = {
   },
   applyReceipt: (lines: { item_id: string | null; name: string; quantity: number; total: number | null; category: string }[], accountId?: string, date?: string | null) =>
     send<{ updated: string[]; created: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/receipt/apply", { lines, account_id: accountId, date }),
+  plan: (start: string, days = 7) => get<{ plan: PlanSlot[] }>(`/pantry/plan?start=${start}&days=${days}`),
+  generatePlan: (start: string, people: number, kcalGoal: number, days = 7) =>
+    send<{ slots: number }>("POST", "/pantry/plan/generate", { start, days, people, kcal_goal: kcalGoal }),
+  regenerateSlot: (date: string, meal: string, people: number, kcalGoal: number) =>
+    send<{ ok: boolean }>("POST", "/pantry/plan/slot/regenerate", { date, meal, people, kcal_goal: kcalGoal }),
+  deleteSlot: (date: string, meal: string) => send<{ deleted: string }>("DELETE", `/pantry/plan/slot?date=${date}&meal=${meal}`),
+  planShopping: (start: string, days = 7) => get<{ lines: ShoppingLine[] }>(`/pantry/plan/shopping?start=${start}&days=${days}`),
+  applyPlanShopping: (lines: { name: string; unit: string; category: string; item_id: string | null; to_buy: number }[]) =>
+    send<{ added: string[] }>("POST", "/pantry/plan/shopping/apply", lines),
   templates: () => get<Template[]>("/pantry/templates"),
   saveTemplate: (templateId: string, name: string, items: { item_id: string; to_buy: number }[]) =>
     send<{ template_id: string }>("PUT", `/pantry/templates/${id(templateId)}`, { name, items }),

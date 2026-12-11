@@ -58,3 +58,27 @@ def delete_template(household_id, template_id):
     with db.connect() as conn:
         return conn.execute("DELETE FROM shopping_templates WHERE household_id = ? AND template_id = ?",
                             [household_id, template_id]).rowcount
+
+
+# ── Weekly menu ───────────────────────────────────────────────────────────────
+
+def plan_rows(household_id, start, end):
+    with db.connect() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM meal_plan WHERE household_id = ? AND date >= ? AND date <= ? ORDER BY date, CASE meal WHEN 'comida' THEN 0 ELSE 1 END",
+            [household_id, start, end])]
+
+
+def save_plan_rows(household_id, rows):
+    cols = db.TABLES["meal_plan"][0]
+    with db.connect() as conn:
+        for row in rows:
+            row = {**row, "household_id": household_id}
+            conn.execute(f"INSERT OR REPLACE INTO meal_plan ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                         [row.get(c) for c in cols])
+
+
+def delete_plan_slot(household_id, date, meal):
+    with db.connect() as conn:
+        return conn.execute("DELETE FROM meal_plan WHERE household_id = ? AND date = ? AND meal = ?",
+                            [household_id, date, meal]).rowcount

@@ -12,6 +12,7 @@ import LoadingScreen from "@/components/LoadingScreen";
 import MonsterLogo from "@/components/MonsterLogo";
 import ThemePicker from "@/components/ThemePicker";
 import { Actions, Field, Sheet, inputClass, inputStyle } from "@/components/finance/Sheet";
+import MenuTab from "@/components/compra/MenuTab";
 import { useTheme } from "@/lib/theme";
 import { newId, ValidationError } from "@/lib/training";
 import { Product, nutritionApi, shrinkPhoto } from "@/lib/nutrition";
@@ -19,7 +20,7 @@ import { Account, financeApi } from "@/lib/finance";
 import ScanButton from "@/components/meals/ScanButton";
 import { PantryData, PantryItem, Receipt, Template, pantryApi, qty } from "@/lib/pantry";
 
-type Tab = "lista" | "despensa";
+type Tab = "lista" | "menu" | "despensa";
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -195,11 +196,11 @@ export default function CompraPage() {
             <ThemePicker compact />
           </div>
         </div>
-        <div className="max-w-2xl mx-auto grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
-          {(["lista", "despensa"] as Tab[]).map(t => (
+        <div className="max-w-2xl mx-auto grid grid-cols-3 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }}>
+          {(["lista", "menu", "despensa"] as Tab[]).map(t => (
             <button key={t} onClick={() => setTab(t)} className="py-2 rounded-lg text-sm font-bold capitalize"
               style={tab === t ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>
-              {t === "lista" ? `Lista (${toGet.length})` : `Despensa (${data.items.length})`}
+              {t === "lista" ? `Lista (${toGet.length})` : t === "menu" ? "Menú" : `Despensa (${data.items.length})`}
             </button>
           ))}
         </div>
@@ -299,6 +300,8 @@ export default function CompraPage() {
             )}
           </>
         )}
+
+        {tab === "menu" && <MenuTab onListChanged={() => { load(); setTab("lista"); }} />}
 
         {tab === "despensa" && (
           <>

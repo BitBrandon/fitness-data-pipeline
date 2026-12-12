@@ -10,6 +10,8 @@ export type PantryItem = {
   carbs_per_unit: number | null; fat_per_unit: number | null; code: string | null; last_bought: string | null;
   /** Last price paid for one unit (€). */
   price: number | null;
+  /** Expiry date (YYYY-MM-DD) and days left (negative = expired); null without a date. */
+  expires: string | null; days_left: number | null;
   low: boolean;
 };
 export type Template = { template_id: string; name: string; items: { item_id: string; to_buy: number }[] };
@@ -25,7 +27,7 @@ export type ShoppingLine = {
   on_list: boolean; to_buy: number; status: "falta" | "suficiente" | "revisar"; checked: boolean;
 };
 export type PantryData = { items: PantryItem[]; units: string[]; categories: string[] };
-export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy"> & { to_buy?: number | null };
+export type ItemPayload = Omit<PantryItem, "item_id" | "checked" | "last_bought" | "low" | "to_buy" | "days_left"> & { to_buy?: number | null };
 
 /** "3 ud", "1,5 kg", "2 botellas"… */
 export function qty(n: number, unit: string) {

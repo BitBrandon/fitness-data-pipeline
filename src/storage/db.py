@@ -127,8 +127,13 @@ TABLES = {
     "pantry_items": (
         ["household_id", "item_id", "name", "category", "unit", "quantity", "min_quantity", "on_list",
          "to_buy", "checked", "grams_per_unit", "kcal_per_unit", "protein_per_unit", "carbs_per_unit",
-         "fat_per_unit", "code", "last_bought", "updated_at", "price"],
+         "fat_per_unit", "code", "last_bought", "updated_at", "price", "expires"],
         ["household_id", "item_id"],
+    ),
+    # Notes to myself about the app ("esto no me gusta", "falta esto"); the developer reads them next session
+    "feedback_notes": (
+        ["user_id", "note_id", "created_at", "kind", "text", "done"],
+        ["user_id", "note_id"],
     ),
     # Weekly menu: one dish per day and meal; ingredients is JSON [{name, quantity, unit, category}]
     "meal_plan": (
@@ -142,7 +147,7 @@ TABLES = {
     ),
 }
 
-_TEXT_COLUMNS = {"key", "role", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
+_TEXT_COLUMNS = {"key", "role", "note_id", "kind", "text", "created_at", "expires", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
                  "workout", "exercise", "week", "summary_text", "source",
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
                  "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",

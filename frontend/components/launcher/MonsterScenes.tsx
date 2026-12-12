@@ -7,6 +7,8 @@
 import { motion } from "motion/react";
 
 export type SceneKind = "fit" | "finanzas" | "compra";
+/** How the monster feels: it follows how you are doing (goal met, budget exceeded, shelves empty...). */
+export type Mood = "normal" | "happy" | "worried";
 
 const T = 4.2; // seconds per loop
 const loop = (times: number[]) => ({ duration: T, repeat: Infinity, ease: "easeInOut" as const, times });
@@ -43,10 +45,15 @@ function Cave() {
  * The monster's head (cyclops, 48×48 box). `look` moves the pupil over time, `squint` closes the lid
  * (0 = open, 1 = shut) and `blink` makes him blink every few seconds. `eye` replaces the iris.
  */
-function Head({ look, squint = 0, brow, mouth, eye }: {
+function Head({ look, squint = 0, brow, mouth, eye, mood = "normal" }: {
   look?: { x: number[]; y: number[]; times: number[] }; squint?: number;
-  brow?: React.ReactNode; mouth?: React.ReactNode; eye?: React.ReactNode;
+  brow?: React.ReactNode; mouth?: React.ReactNode; eye?: React.ReactNode; mood?: Mood;
 }) {
+  const stroke = { stroke: "var(--c-light)", strokeWidth: 2.7, strokeLinecap: "round" as const, fill: "none" };
+  if (!brow && mood === "happy") brow = <path d="M15.5 17.5 Q24 12.5 32.5 17.5" {...stroke} />;
+  if (!brow && mood === "worried") brow = <path d="M14.5 21 L21 16.5 M33.5 21 L27 16.5" {...stroke} />;
+  if (!mouth && mood === "happy") mouth = <path d="M14 36.5 Q24 47 34 36.5 Z" fill="#0A0A0A" stroke="var(--c-hl)" strokeWidth="1.8" strokeLinejoin="round" />;
+  if (!mouth && mood === "worried") mouth = <path d="M15 40.5 Q19.5 36.5 24 40.5 T33 40.5" stroke="var(--c-hl)" strokeWidth="1.9" strokeLinecap="round" fill="none" />;
   return (
     <g>
       <polygon points="13,18 8,4 18,14" fill="var(--c-main)" />
@@ -90,6 +97,26 @@ const Feet = ({ cx = 80 }: { cx?: number }) => (
 const Hand = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r="5.2" fill="var(--c-light)" stroke="var(--c-main)" strokeWidth="1" />;
 
 // ── FIT ──────────────────────────────────────────────────────────────────────────
+/** Confetti when he is happy, a drop of cold sweat when he is worried. */
+function MoodFx({ mood }: { mood: Mood }) {
+  if (mood === "happy") {
+    const colors = ["var(--c-hl)", "var(--c-light)", "#ffffff", "#00E060", "#FF6B35"];
+    return (
+      <g>
+        {Array.from({ length: 12 }, (_, i) => (
+          <motion.rect key={i} x={14 + ((i * 37) % 132)} y="-4" width="4.5" height="7" rx="1" fill={colors[i % colors.length]}
+            animate={{ y: [0, 120], rotate: [0, 260 + i * 20], opacity: [0, 1, 1, 0] }}
+            transition={{ duration: 2.6 + (i % 4) * 0.4, repeat: Infinity, delay: (i * 0.23) % 2.4, ease: "easeIn" }} />
+        ))}
+      </g>
+    );
+  }
+  if (mood === "worried") {
+    return <motion.path d="M118 24 q4 7.5 0 12 q-4 -4.5 0 -12z" fill="#7DD3FC" animate={{ y: [0, 10, 0], opacity: [0, 1, 0] }} transition={{ duration: 2.2, repeat: Infinity }} />;
+  }
+  return null;
+}
+
 function Fit() {
   // bar height over time: from the chest, up slowly (shaking), strains at the top, fails and drops
   const t = [0, 0.18, 0.3, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.86, 1];
@@ -139,7 +166,7 @@ function Fit() {
 }
 
 // ── FINANZAS ─────────────────────────────────────────────────────────────────────
-function Finanzas() {
+function Finanzas({ mood }: { mood: Mood }) {
   const t = [0, 0.1, 0.5, 0.58, 0.68, 0.9, 1];
   const tr = loop(t);
   return (
@@ -178,7 +205,7 @@ function Finanzas() {
       <Hand x={86} y={84} />
       <path {...limb} d="M33 92 Q22 98 26 108" />
       <g transform="translate(24 32)">
-        <Head look={{ x: [0, 0, 2.2, 2.4, 1, 0, 0], y: [0, 0, -1.8, -2, 0, 0, 0], times: t }} brow={<motion.path stroke="var(--c-light)" strokeWidth="2.7" strokeLinecap="round" fill="none"
+        <Head mood={mood} look={{ x: [0, 0, 2.2, 2.4, 1, 0, 0], y: [0, 0, -1.8, -2, 0, 0, 0], times: t }} brow={mood !== "normal" ? undefined : <motion.path stroke="var(--c-light)" strokeWidth="2.7" strokeLinecap="round" fill="none"
           animate={{ d: ["M15.5 19 Q24 14.5 32.5 19", "M15.5 18 Q24 16 32.5 18", "M15.5 16.5 Q24 12 32.5 16.5", "M15.5 15.5 Q24 11 32.5 15.5", "M15.5 17 Q24 13 32.5 17", "M15.5 19 Q24 14.5 32.5 19", "M15.5 19 Q24 14.5 32.5 19"] }} transition={tr} />}
           eye={
             <>
@@ -199,7 +226,7 @@ function Finanzas() {
 }
 
 // ── COMPRA ───────────────────────────────────────────────────────────────────────
-function Compra() {
+function Compra({ mood }: { mood: Mood }) {
   const ITEMS = [
     { c: "#FF3B30", d: 0, shape: "apple" }, { c: "#FFD600", d: 0.18, shape: "box" }, { c: "#7DD3FC", d: 0.36, shape: "bottle" },
   ];
@@ -217,8 +244,8 @@ function Compra() {
         <Torso x={42} y={80} w={40} h={34} />
         <motion.path {...limb} animate={{ d: ["M74 90 Q92 88 98 84", "M74 90 Q92 88 98 84", "M74 90 Q88 70 96 62", "M74 90 Q92 80 98 80", "M74 90 Q92 88 98 84", "M74 90 Q92 88 98 84", "M74 90 Q92 88 98 84"] }} transition={tr} />
         <path {...limb} d="M48 92 Q38 98 42 108" />
-        <g transform="translate(40 32)"><Head look={{ x: [0, -1.5, -2, 1.2, 2.4, 1.5, 0], y: [0, -1, -1, -1.4, 0, 0, 0], times: [0, 0.12, 0.26, 0.4, 0.55, 0.9, 1] }}
-          brow={<path d="M15.5 18 Q24 15 32.5 18" stroke="var(--c-light)" strokeWidth="2.7" strokeLinecap="round" fill="none" />} /></g>
+        <g transform="translate(40 32)"><Head mood={mood} look={{ x: [0, -1.5, -2, 1.2, 2.4, 1.5, 0], y: [0, -1, -1, -1.4, 0, 0, 0], times: [0, 0.12, 0.26, 0.4, 0.55, 0.9, 1] }}
+          brow={mood !== "normal" ? undefined : <path d="M15.5 18 Q24 15 32.5 18" stroke="var(--c-light)" strokeWidth="2.7" strokeLinecap="round" fill="none" />} /></g>
       </motion.g>
       {/* groceries fly from the shelf into the cart */}
       {ITEMS.map(it => (
@@ -245,13 +272,14 @@ function Compra() {
   );
 }
 
-export default function MonsterScene({ kind, size = 160 }: { kind: SceneKind; size?: number }) {
+export default function MonsterScene({ kind, size = 160, mood = "normal" }: { kind: SceneKind; size?: number; mood?: Mood }) {
   return (
     <svg width={size} height={size * 0.8125} viewBox="0 0 160 130" fill="none" aria-hidden>
       <Defs />
       {kind === "fit" && <Fit />}
-      {kind === "finanzas" && <Finanzas />}
-      {kind === "compra" && <Compra />}
+      {kind === "finanzas" && <Finanzas mood={mood} />}
+      {kind === "compra" && <Compra mood={mood} />}
+      <MoodFx mood={mood} />
     </svg>
   );
 }

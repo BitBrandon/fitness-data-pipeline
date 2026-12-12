@@ -64,6 +64,7 @@ export default function CompraPage() {
   const list = useMemo(() => data?.items.filter(i => i.on_list) ?? [], [data]);
   const toGet = list.filter(i => !i.checked);
   const inCart = list.filter(i => i.checked);
+  const expiring = useMemo(() => (data?.items ?? []).filter(i => i.quantity > 0 && i.days_left != null && i.days_left <= 5).sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0)), [data]);
   const running = useMemo(() => data?.items.filter(i => i.low && !i.on_list) ?? [], [data]);
   const suggestions = useMemo(() => {
     const q = fold(quick.trim());
@@ -141,7 +142,7 @@ export default function CompraPage() {
     setQuick("");
     try {
       await pantryApi.save(newId("it_"), { name, category: "Otros", unit: "ud", quantity: 0, min_quantity: null, on_list: true, to_buy: 1,
-        grams_per_unit: null, kcal_per_unit: null, protein_per_unit: null, carbs_per_unit: null, fat_per_unit: null, code: null, price: null });
+        grams_per_unit: null, kcal_per_unit: null, protein_per_unit: null, carbs_per_unit: null, fat_per_unit: null, code: null, price: null, expires: null });
       load();
     } catch (e) { toast.error(e instanceof ValidationError ? e.message : "No se pudo añadir"); }
   }
@@ -320,6 +321,19 @@ export default function CompraPage() {
                 Aquí verás lo que hay en casa. Se llena solo al terminar una compra, o añade productos a mano.
               </p>
             )}
+            {expiring.length > 0 && (
+              <div className="rounded-2xl p-3 space-y-1.5" style={{ ...card, borderColor: "#FF9F0A66" }}>
+                <p className="text-xs font-bold" style={{ color: "#FF9F0A" }}>Gástalo pronto</p>
+                {expiring.map(i => (
+                  <button key={i.item_id} onClick={() => setEditing(i)} className="w-full flex justify-between text-left text-sm py-0.5" style={{ color: "var(--text-primary)" }}>
+                    <span className="truncate">{i.name} <span style={{ color: "var(--text-muted)" }}>· {qty(i.quantity, i.unit)}</span></span>
+                    <span className="shrink-0 font-bold" style={{ color: (i.days_left ?? 0) <= 1 ? "#FF3B30" : "#FF9F0A" }}>
+                      {(i.days_left ?? 0) < 0 ? "caducado" : i.days_left === 0 ? "hoy" : i.days_left === 1 ? "mañana" : `${i.days_left} días`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
             {byCategory(pantry).map(([category, items]) => (
               <section key={category} className="rounded-2xl overflow-hidden lift" style={card}>
                 <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>{category}</p>
@@ -328,6 +342,11 @@ export default function CompraPage() {
                     <button onClick={() => setEditing(i)} className="flex-1 min-w-0 text-left">
                       <p className="text-sm truncate" style={{ color: i.quantity > 0 ? "var(--text-primary)" : "var(--text-muted)" }}>{i.name}</p>
                       <p className="text-[11px]" style={{ color: i.low ? accents.hl : "var(--text-muted)" }}>
+                        {i.days_left != null && i.days_left <= 7 && i.quantity > 0 && (
+                          <b className="mr-1.5" style={{ color: i.days_left <= 2 ? "#FF3B30" : "#FF9F0A" }}>
+                            {i.days_left < 0 ? "Caducado" : i.days_left === 0 ? "Caduca hoy" : i.days_left === 1 ? "Caduca mañana" : `Caduca en ${i.days_left} días`}
+                          </b>
+                        )}
                         {i.on_list ? "En la lista" : i.low ? "Se está acabando" : i.kcal_per_unit != null ? `${i.kcal_per_unit} kcal por ${i.unit === "ud" ? "unidad" : i.unit}` : " "}
                       </p>
                     </button>
@@ -377,6 +396,7 @@ function ItemSheet({ value, data, product, onClose, onSaved }: {
     quantity: value.quantity == null ? "" : s(value.quantity), min: s(value.min_quantity), grams: s(value.grams_per_unit),
     kcal: s(value.kcal_per_unit), protein: s(value.protein_per_unit), carbs: s(value.carbs_per_unit), fat: s(value.fat_per_unit),
     price: s(value.price),
+    expires: value.expires ?? "",
   });
   const [spend, setSpend] = useState(true);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -435,7 +455,7 @@ function ItemSheet({ value, data, product, onClose, onSaved }: {
       await pantryApi.save(value.item_id ?? idRef, {
         name: f.name, category: f.category, unit: f.unit, quantity: n(f.quantity) ?? 0, min_quantity: n(f.min),
         on_list: value.on_list ?? false, to_buy: value.to_buy ?? 1, grams_per_unit: n(f.grams), kcal_per_unit: n(f.kcal),
-        protein_per_unit: n(f.protein), carbs_per_unit: n(f.carbs), fat_per_unit: n(f.fat), code, price: n(f.price),
+        protein_per_unit: n(f.protein), carbs_per_unit: n(f.carbs), fat_per_unit: n(f.fat), code, price: n(f.price), expires: f.expires || null,
       });
       const itemId = value.item_id ?? idRef;
       if (isNew && spend && account && n(f.price) && (n(f.quantity) ?? 0) > 0) {
@@ -474,6 +494,7 @@ function ItemSheet({ value, data, product, onClose, onSaved }: {
         <Field label="En casa ahora (unidades) *"><input value={f.quantity} onChange={set("quantity")} inputMode="decimal" placeholder="0" className={inputClass} style={{ ...inputStyle, ...(n(f.quantity) == null ? { borderColor: "#FF3B30" } : {}) }} /></Field>
         <Field label="Mínimo (avisa al bajar)"><input value={f.min} onChange={set("min")} inputMode="decimal" placeholder="—" className={inputClass} style={inputStyle} /></Field>
       </div>
+      <Field label="Caduca el (opcional)"><input type="date" value={f.expires} onChange={set("expires")} className={inputClass} style={inputStyle} /></Field>
       <Field label={`Precio por ${unitWord} (€)`}><input value={f.price} onChange={set("price")} inputMode="decimal" placeholder="1,25" className={inputClass} style={inputStyle} /></Field>
       {isNew && accountsLoaded && accounts.length === 0 && n(f.price) != null && (
         <p className="text-xs rounded-xl p-3" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>

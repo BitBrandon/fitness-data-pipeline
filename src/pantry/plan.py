@@ -62,7 +62,12 @@ def _targets(meals, kcal_goal):
 
 def _pantry_text(household_id):
     items = [i for i in repo.items(household_id) if i["quantity"] > 0]
-    return ", ".join(f"{i['name']} ({i['quantity']:g} {i['unit']})" for i in items[:60]) or "nada apuntado"
+    def line(i):
+        d = service.days_left(i)
+        soon = f", caduca {'ya' if d < 0 else f'en {d} días'}" if d is not None and d <= 5 else ""
+        return f"{i['name']} ({i['quantity']:g} {i['unit']}{soon})"
+    text = ", ".join(line(i) for i in items[:60]) or "nada apuntado"
+    return text + ("\nUsa primero lo que caduca pronto." if "caduca" in text else "")
 
 
 def _ask(prompt, max_tokens):

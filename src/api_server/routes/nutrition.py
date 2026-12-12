@@ -130,7 +130,7 @@ def generate_ideas(body: IdeasIn, username: str = Depends(get_current_user)):
     from src.storage import finance as households
     totals = service.day(username, service.today())["totals"]
     items = [i for i in pantry.list_items(households.household_of(username)) if i["quantity"] > 0]
-    names = [f"{i['name']} ({i['quantity']:g} {i['unit']})" for i in items]
+    names = [f"{i['name']} ({i['quantity']:g} {i['unit']}" + (f", caduca en {i['days_left']} días" if i.get("days_left") is not None and i["days_left"] <= 5 else "") + ")" for i in items]
     try:
         ideas_ = nutrition_ideas.suggest(names, body.meal, body.kcal_goal - totals["kcal"], max(0, 130 - totals["protein_g"]))  # 130 g: soft reference, not a stored goal
     except Exception:

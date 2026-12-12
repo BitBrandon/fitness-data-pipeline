@@ -11,6 +11,7 @@ import SettingsModal, { PasswordSection } from "@/components/SettingsModal";
 import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 import { AdminUser, Status, adminApi } from "@/lib/admin";
+import FeedbackSheet from "@/components/FeedbackSheet";
 
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
 const input = { background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" };
@@ -40,6 +41,7 @@ export default function SistemaPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [form, setForm] = useState({ username: "", password: "", share: false });
   const [adding, setAdding] = useState(false);
+  const [notes, setNotes] = useState(false);
 
   const loadStatus = useCallback(async (refresh = false) => {
     setChecking(true);
@@ -120,6 +122,9 @@ export default function SistemaPage() {
             Has entrado como <b>{me?.username ?? "…"}</b>{isAdmin && <span className="ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--c-hl)", color: "#1a1200" }}>administrador</span>}
           </p>
           <PasswordSection />
+          <button onClick={() => setNotes(true)} className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm" style={{ ...input }}>
+            <span>💡 Buzón de mejoras (apuntar ideas o fallos)</span><span style={{ color: "var(--text-muted)" }}>→</span>
+          </button>
           <button onClick={openSettings} className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm" style={{ ...input }}>
             <span className="flex items-center gap-2"><Settings size={16} /> Ajustes de Guarida Fit (objetivos y secciones)</span><span style={{ color: "var(--text-muted)" }}>→</span>
           </button>
@@ -155,6 +160,7 @@ export default function SistemaPage() {
         )}
       </main>
       <SettingsModal />
+      {notes && <FeedbackSheet onClose={() => setNotes(false)} />}
     </div>
   );
 }

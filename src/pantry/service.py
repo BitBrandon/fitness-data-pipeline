@@ -51,8 +51,19 @@ def _num(value, field, required=False, minimum=0.0):
     return n
 
 
+def days_left(item):
+    """Days until the product expires (negative = already expired), None without a date."""
+    if not item.get("expires"):
+        return None
+    try:
+        return (datetime.strptime(item["expires"], "%Y-%m-%d").date() - datetime.now(LOCAL_TZ).date()).days
+    except ValueError:
+        return None
+
+
 def _public(item):
     item = {k: v for k, v in item.items() if k != "household_id"}
+    item["days_left"] = days_left(item)
     item["on_list"], item["checked"] = bool(item["on_list"]), bool(item["checked"])
     item["low"] = item["min_quantity"] is not None and item["quantity"] <= item["min_quantity"]
     return item
@@ -67,6 +78,22 @@ def _get(household_id, item_id):
     if not item:
         raise PantryError("Producto no encontrado.")
     return item
+
+
+def _expires(value):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        raise PantryError("La fecha de caducidad no es válida.")
+
+
+def expiring(household_id, within_days=5):
+    """Products at home that expire soon (or already did), soonest first."""
+    rows = [(days_left(i), i) for i in repo.items(household_id) if i["quantity"] > 0]
+    return [{"name": i["name"], "days_left": d, "quantity": i["quantity"], "unit": i["unit"]}
+            for d, i in sorted((r for r in rows if r[0] is not None and r[0] <= within_days), key=lambda r: r[0])]
 
 
 def save_item(household_id, p):
@@ -99,6 +126,7 @@ def save_item(household_id, p):
         "fat_per_unit": _num(p.get("fat_per_unit"), "la grasa"),
         "code": (str(p["code"])[:32] if p.get("code") else None),
         "price": _num(p.get("price", old.get("price")), "el precio"),
+        "expires": _expires(p.get("expires", old.get("expires"))),
         "last_bought": old.get("last_bought"), "updated_at": _now(),
     }
     repo.save(household_id, [row])

@@ -45,6 +45,7 @@ class ItemIn(BaseModel):
     fat_per_unit: Optional[float] = None
     code: Optional[str] = None
     price: Optional[float] = None
+    expires: Optional[str] = None   # YYYY-MM-DD
 
 
 class AdjustIn(BaseModel):

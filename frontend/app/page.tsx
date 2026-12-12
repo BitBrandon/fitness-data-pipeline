@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowUpRight, Dumbbell, LogOut, Plus, ScanBarcode, Utensils, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Dumbbell, Lightbulb, LogOut, Plus, ScanBarcode, Utensils, Wallet } from "lucide-react";
 import MonsterLogo from "@/components/MonsterLogo";
-import MonsterScene, { type SceneKind } from "@/components/launcher/MonsterScenes";
+import MonsterScene, { type Mood, type SceneKind } from "@/components/launcher/MonsterScenes";
 import ThemePicker from "@/components/ThemePicker";
 import { useModuleTransition } from "@/components/launcher/ModuleTransition";
 import { useTheme } from "@/lib/theme";
@@ -15,6 +15,8 @@ import { nutritionApi } from "@/lib/nutrition";
 import { euros, financeApi, localDate } from "@/lib/finance";
 import { pantryApi } from "@/lib/pantry";
 import { adminApi, type Status } from "@/lib/admin";
+import { feedbackApi, type WeekSummary } from "@/lib/feedback";
+import FeedbackSheet from "@/components/FeedbackSheet";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -23,9 +25,9 @@ function greeting(h: number) {
 }
 
 /** A module of the home: glass card with a coloured glow, its mascot and one live number. */
-function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, hero = false, stat, statLabel, children }: {
+function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, mood = "normal", hero = false, stat, statLabel, children }: {
   cardRef: React.RefObject<HTMLButtonElement | null>; onClick: () => void; color: string; delay: number;
-  title: string; tagline: string; scene: SceneKind; hero?: boolean; stat?: string; statLabel?: string; children?: React.ReactNode;
+  title: string; tagline: string; scene: SceneKind; mood?: Mood; hero?: boolean; stat?: string; statLabel?: string; children?: React.ReactNode;
 }) {
   return (
     <motion.button ref={cardRef} onClick={onClick}
@@ -36,7 +38,7 @@ function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, her
       <span className="absolute rounded-[1.8rem] overflow-hidden block"
         style={{ inset: hero ? 2 : 0, background: `radial-gradient(120% 90% at 0% 0%, ${color}66 0%, transparent 60%), radial-gradient(90% 70% at 100% 100%, ${color}33 0%, transparent 70%), #0d0814`,
           boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 50px -20px ${color}`, border: hero ? "none" : `1px solid ${color}44` }}>
-        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-70" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} /></span>
+        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-70" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} mood={mood} /></span>
       </span>
       <span className="relative block p-5 h-full">
         <span className="flex items-start justify-between">
@@ -58,6 +60,50 @@ function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, her
   );
 }
 
+/** Last 7 days vs the 7 before: food, training, steps, spending, and what is about to expire. */
+function WeekCard({ week, onOpenShop }: { week: WeekSummary; onOpenShop: () => void }) {
+  const n = week.nutrition, t = week.training, a = week.activity, m = week.money;
+  const delta = (now: number | null, prev: number | null, goodWhen: "up" | "down") => {
+    if (now == null || prev == null || prev === 0) return null;
+    const pct = Math.round(((now - prev) / prev) * 100);
+    if (Math.abs(pct) < 3) return null;
+    const good = goodWhen === "up" ? pct > 0 : pct < 0;
+    return { pct, color: good ? "#00C950" : "#FF9F0A", up: pct > 0 };
+  };
+  const tiles = [
+    { label: "Comida", value: n.avg_kcal != null ? `${n.avg_kcal.toLocaleString("es-ES")} kcal` : "—", sub: n.days_logged ? `${n.days_logged} día(s) apuntados${n.avg_protein_g ? ` · ${Math.round(n.avg_protein_g)} g prot.` : ""}` : "sin apuntar", d: null },
+    { label: "Entrenos", value: String(t.sessions), sub: t.prev_sessions ? `${t.prev_sessions} la semana pasada` : "esta semana", d: delta(t.sessions, t.prev_sessions, "up") },
+    { label: "Pasos al día", value: a.avg_steps != null ? a.avg_steps.toLocaleString("es-ES") : "—", sub: "de media", d: delta(a.avg_steps, a.prev_avg_steps, "up") },
+    { label: "Gasto", value: m.spent != null ? `${Math.round(m.spent).toLocaleString("es-ES")} €` : "—", sub: m.prev_spent ? `antes ${Math.round(m.prev_spent)} €` : "7 días", d: delta(m.spent, m.prev_spent, "down") },
+  ];
+  return (
+    <motion.section className="mt-7 rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}
+      initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.6, ease: EASE }}>
+      <p className="text-xs font-bold uppercase tracking-[0.14em] mb-3" style={{ color: "var(--text-muted)" }}>Tu semana · últimos 7 días</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        {tiles.map(x => (
+          <div key={x.label} className="rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>{x.label}</p>
+            <p className="text-xl font-black tabular-nums flex items-center gap-1.5" style={{ color: "var(--text-primary)" }}>
+              {x.value}
+              {x.d && <span className="text-xs font-bold flex items-center" style={{ color: x.d.color }}>{x.d.up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{Math.abs(x.d.pct)}%</span>}
+            </p>
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>{x.sub}</p>
+          </div>
+        ))}
+      </div>
+      {week.expiring.length > 0 && (
+        <button onClick={onOpenShop} className="w-full mt-3 text-left rounded-xl p-3" style={{ background: "#FF9F0A1A", border: "1px solid #FF9F0A55" }}>
+          <p className="text-xs font-bold" style={{ color: "#FF9F0A" }}>Gástalo pronto</p>
+          <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+            {week.expiring.slice(0, 4).map(e => `${e.name} (${e.days_left < 0 ? "caducado" : e.days_left === 0 ? "hoy" : e.days_left === 1 ? "mañana" : `${e.days_left} d`})`).join(" · ")}
+          </p>
+        </button>
+      )}
+    </motion.section>
+  );
+}
+
 export default function MonsterAppHome() {
   const router = useRouter();
   const { accents } = useTheme();
@@ -74,6 +120,8 @@ export default function MonsterAppHome() {
   const [spent, setSpent] = useState<number | null>(null);
   const [toBuy, setToBuy] = useState<number | null>(null);
   const [system, setSystem] = useState<Status | null>(null);
+  const [week, setWeek] = useState<WeekSummary | null>(null);
+  const [notes, setNotes] = useState(false);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.replace("/login"); return; }
@@ -84,6 +132,7 @@ export default function MonsterAppHome() {
     nutritionApi.day(localDate()).then(d => setKcal({ kcal: d.totals.kcal ?? 0, protein: d.totals.protein_g ?? 0 })).catch(() => {});
     financeApi.dashboard().then(d => setSpent(d.accounts.length ? d.month.spent : null)).catch(() => {});
     pantryApi.items().then(d => setToBuy(d.items.filter(i => i.on_list && !i.checked).length)).catch(() => {});
+    feedbackApi.week().then(setWeek).catch(() => {});
     adminApi.me().then(m => { if (m.role === "admin") adminApi.status().then(setSystem).catch(() => {}); }).catch(() => {});
     const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
@@ -133,7 +182,7 @@ export default function MonsterAppHome() {
         </motion.div>
 
         <div className="grid grid-cols-2 gap-3.5">
-          <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} delay={0.1} hero scene="fit"
+          <ModuleCard cardRef={fitRef} onClick={openFit} color={accents.main} delay={0.1} hero scene="fit" mood={week?.moods.fit}
             title="Guarida Fit" tagline="Salud y entrenos"
             stat={kcal ? `${Math.round(kcal.kcal).toLocaleString("es-ES")} kcal` : undefined}
             statLabel={kcal ? `comidas de hoy · ${Math.round(kcal.protein)} g de proteína` : undefined}>
@@ -143,13 +192,15 @@ export default function MonsterAppHome() {
               </span>
             )}
           </ModuleCard>
-          <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} delay={0.18} scene="finanzas"
+          <ModuleCard cardRef={finRef} onClick={openFinanzas} color={accents.light} delay={0.18} scene="finanzas" mood={week?.moods.finanzas}
             title="Finanzas" tagline="En pareja"
             stat={spent != null ? euros(spent, false) : undefined} statLabel={spent != null ? "gastado este mes" : undefined} />
-          <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} delay={0.26} scene="compra"
+          <ModuleCard cardRef={shopRef} onClick={openCompra} color={accents.hl2} delay={0.26} scene="compra" mood={week?.moods.compra}
             title="Compra" tagline="Y despensa"
             stat={toBuy != null ? String(toBuy) : undefined} statLabel={toBuy != null ? (toBuy === 1 ? "cosa por comprar" : "cosas por comprar") : undefined} />
         </div>
+
+        {week && <WeekCard week={week} onOpenShop={() => router.push("/compra")} />}
 
         <motion.button onClick={() => router.push("/sistema")} className="w-full mt-7 rounded-2xl p-4 flex items-center gap-3 text-left glass"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.34, duration: 0.6, ease: EASE }} whileTap={{ scale: 0.98 }}>
@@ -174,8 +225,9 @@ export default function MonsterAppHome() {
               { label: "Nuevo gasto", icon: <Wallet size={16} />, href: "/finanzas/movimientos?nuevo=1" },
               { label: "Escanear producto", icon: <ScanBarcode size={16} />, href: "/compra" },
               { label: "Añadir a la lista", icon: <Plus size={16} />, href: "/compra" },
+              { label: "Anotar una mejora", icon: <Lightbulb size={16} />, href: "#buzon" },
             ].map(a => (
-              <button key={a.label} onClick={() => router.push(a.href)} className="glass shrink-0 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
+              <button key={a.label} onClick={() => (a.href === "#buzon" ? setNotes(true) : router.push(a.href))} className="glass shrink-0 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
                 style={{ color: "var(--text-primary)" }}>
                 <span style={{ color: "var(--c-hl)" }}>{a.icon}</span>{a.label}
               </button>
@@ -183,6 +235,7 @@ export default function MonsterAppHome() {
           </div>
         </motion.div>
       </div>
+      {notes && <FeedbackSheet onClose={() => setNotes(false)} />}
     </div>
   );
 }

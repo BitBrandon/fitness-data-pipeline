@@ -4,95 +4,130 @@
 export type Doc = { slug: string; title: string; emoji: string; summary: string; updated: string; body: string };
 
 const JUEGO = `
-# Juego de criaturas: la idea base
+# Juego de criaturas: idea base (v2)
 
-> Borrador del 12-12-2026. Un juego 2D por turnos en **Godot 4**, 100 % original (nombres, bichos, mapas y música propios),
-> pensado para hacerse poco a poco en el PC y cuidar sobre todo **los secretos**.
+> Actualizado el 12-12-2026, por la noche. Un juego 2D en **Godot 4**, para jugar en el **PC con WASD**: te mueves por el mundo en
+> tiempo real, estilo clásico de capturar criaturas, y los **combates son por turnos**. Pixel art sencillo, todo **original**
+> y, por ahora, **personal** (no se publica).
+
+## 0. Decisiones tomadas
+
+- **Exploración en tiempo real** con WASD, vista cenital (desde arriba) para empezar.
+- **Combates por turnos**, con resistencias reales: si una criatura aguanta más, encaja mejor el golpe.
+- **Pixel art tierno y sencillo**, criaturas con aire de animal; nada realista.
+- **Tres iniciales**, cada uno se consigue de una manera distinta.
+- El **guiño al cíclope** va escondido en una ciudad o en un legendario, no como protagonista.
+- **No habrá nombres, dibujos ni tipos copiados** de ninguna otra saga. Más abajo, cómo evitarlo.
 
 ## 1. Dónde está el cariño
 
-Lo que más te gusta de aquel tipo de juegos no es el combate, es **descubrir cosas que nadie te cuenta**: la cueva que no sabías que
-existía, la isla que solo aparece de aquella manera, la casa encantada. Así que el diseño parte de ahí:
+Lo que más te gusta no es el combate, es **descubrir cosas que nadie te cuenta**: la cueva escondida, la isla que solo aparece de cierta
+manera, la casa encantada con su criatura de evento. Por eso:
 
-- Cada mapa tiene **al menos un secreto** (un camino oculto, un objeto, un personaje que solo sale a cierta hora).
-- Los legendarios **no son un jefe final más**: se encuentran, se merecen y casi siempre tienen una historia pequeña detrás.
-- La **música** cuenta lo mismo que el mapa: cada región tiene su tema y los secretos tienen el suyo, más callado y raro.
+- Cada mapa tiene **al menos un secreto** (camino oculto, objeto, personaje que solo sale a cierta hora).
+- Los legendarios **se encuentran y se merecen**, y casi siempre llevan una historia pequeña detrás.
+- La **música** cuenta lo mismo que el mapa: un tema por región y otro, más callado y raro, para los secretos.
 
-## 2. Tres conceptos para elegir
+## 2. Perspectiva: arriba o de lado
 
-| | Concepto | Tono | Por qué sí |
-|---|---|---|---|
-| **A** | **La Guarida** — eres aprendiz de *vigía*: cuidas guaridas donde viven los monstruos del Valle Hondo | Cálido, con humor, un poco de misterio | Conecta con el cíclope de la app y con todo lo que ya has dibujado |
-| **B** | **Ecos** — las criaturas son recuerdos de la gente que cobran forma | Melancólico, bonito | Muy buena banda sonora, pero más difícil de explicar a jugadores nuevos |
-| **C** | **Marea** — archipiélago donde el mar cambia el mapa con la hora real | Aventurero | Muchos secretos por mareas, pero más trabajo de mapas |
+| | Vista desde arriba (cenital) | Vista de lado (como Hollow Knight) |
+|---|---|---|
+| Parecido a | Los clásicos de capturar criaturas | Plataformas de exploración |
+| Mapas | Rápidos de hacer con cuadrículas (TileMap) | Más trabajo: saltos, caídas, físicas |
+| Combate por turnos | Encaja de forma natural | Encaja, pero se nota el cambio de género |
+| Secretos | Caminos ocultos, árboles, cuevas | Salas ocultas, atajos, paredes falsas |
 
-**Mi recomendación: A.** Mismo mundo que la app, mascota ya diseñada (el cíclope puede ser el compañero inicial o un secreto muy tuyo)
-y encaja con lo de las *guaridas* como mazmorras.
+**Recomendación:** empezar **desde arriba**, que es mucho más rápido de construir. Lo que sí podemos coger de Hollow Knight es el
+**ambiente**: mundo conectado, zonas con mucha personalidad, atmósfera oscura y bonita, y secretos para quien se pierda por ahí.
 
-## 3. Cómo sería el juego (concepto A)
+## 3. Criaturas y combate
 
-- **Región:** el *Valle Hondo*, con 8 *guaridas* (en lugar de gimnasios): cada una la protege un *vigía* con su especialidad.
-- **Criaturas:** unas 60-80 para empezar en una versión pequeña. Se capturan en la hierba, las cuevas y el agua.
-- **Naturalezas (tipos):** diez propias — *Brasa, Marea, Raíz, Rayo, Escarcha, Roca, Niebla, Sombra, Luz, Hierro* — con sus ventajas y
-  desventajas. Los nombres y los dibujos son nuestros: nada de copiar bichos existentes ni sus nombres.
-- **Combate:** por turnos, con 4 ataques por criatura, estados y objetos. Datos en archivos para poder ajustar sin tocar el código.
-- **Ritmo:** pueblo de inicio → ruta → primera guarida → pueblo mayor… y a partir de la mitad del juego se abren los secretos grandes.
+- Unas **60-80** criaturas para una primera versión pequeña. Estilo animalito con carácter.
+- **Combate por turnos**: elegir ataque, objeto, cambiar de criatura o huir. Cada criatura tiene vida, ataque, **resistencia**, velocidad
+  y un papel (apoyo, tanque, daño).
+- Las **resistencias** son numéricas y propias (más resistencia = menos daño recibido), y no un triángulo cerrado de tipos.
 
-## 4. Secretos y legendarios (originales)
+### Clases propias (en vez de los tipos de siempre)
 
-Inspirados en lo que te gusta, pero con otra identidad:
+Para no parecernos a nadie, en lugar de Fuego/Agua/Planta usamos **clases de criatura** con un papel claro:
 
-1. **Los Tres Vigías de los Sentidos** (el trío de los lagos): tres guardianes, uno por lago —
-   *el Oído* (lago del Silencio), *la Vista* (lago del Espejo, un enorme cíclope de agua: guiño a la mascota) y *el Tacto* (lago de la Bruma).
-   Cada uno exige algo distinto para dejarse ver (silencio absoluto, un reflejo a cierta hora, un objeto olvidado).
-   Al reunir a los tres se abre el camino a la cueva del siguiente.
-2. **Alba y Ocaso** (el dúo de la cueva profunda): dos criaturas antiguas que viven bajo la montaña. La cueva solo se abre
-   **al amanecer o al anochecer de verdad** (hora real del PC) y, según cuál de las dos despiertes, cambia el final de la cueva.
-3. **La Isla Bajamar** (el secreto de la isla): solo aparece en el mapa en los días de marea más baja del calendario
-   (calculado por la fecha real). Dentro vive el *Visitante*, una criatura de cristal caída de un cometa.
-4. **La Casa del Páramo** (la casa encantada): de noche, con un objeto raro (*el farol viejo*) y hablando con el fantasma del pozo.
-   Dentro duerme el *Insomnio*, una criatura de pesadilla que **solo se puede conseguir una vez por partida** (como un evento de los de antes).
-5. **Pequeños huevos de Pascua:** una estatua del cíclope que reacciona si le hablas tres veces; un mensaje en una botella que
-   apunta a una coordenada; un PNJ que recuerda lo que hiciste hace días; códigos para escribir en un cartel que cambian el color de una criatura.
+| Clase | Idea | Papel típico |
+|---|---|---|
+| **Bestia** | Animales del valle | Daño directo y velocidad |
+| **Espectro** | Fantasmas, sombras | Esquivan, debilitan, miedo |
+| **Druida** | Magia de la naturaleza | Curar, proteger, venenos suaves |
+| **Humano** | Gente con oficio (cazador, herrero…) | Objetos, trampas, ayuda |
+| **Coloso** | Rocas, metales, grandes | Aguantar golpes (mucha resistencia) |
+| **Brujo** | Magia oscura y rara | Estados raros, efectos fuera de lo común |
 
-> Idea loca opcional: conectar el juego con la Guarida real. Los **pasos del reloj** o un entreno podrían darte energía dentro del juego.
+Cada clase tiene **fortalezas y debilidades repartidas** (por ejemplo, los Espectros esquivan a las Bestias pero los Druidas los
+aplacan), de forma que sea nuestro propio sistema y no una copia.
 
-## 5. Música
+## 4. Historia y mundo (borrador)
 
-- Un **tema por región** y una versión más tranquila para la noche (el mismo tema, otros instrumentos).
-- **Leitmotiv** de los legendarios: una melodía corta que sale distinta en cada uno, para que al oírla sepas que "aquí hay algo".
-- Godot 4.3 tiene música interactiva (cambia de capa sin cortes), ideal para pasar de explorar a combatir.
-- Herramientas gratuitas para componer: **LMMS**, **BeepBox** (en el navegador, muy fácil para empezar), **Furnace** o **FamiStudio** (sonido de consola clásica).
-- Mejor componer lo propio o usar música con licencia libre (CC0). No copiar melodías de otros juegos, ni de oído.
+- **Arranque:** un **cíclope pequeño** se ha perdido y lo encuentras. Para devolverlo con los suyos tienes que **recorrer todo el valle**.
+- **Tres iniciales**, cada uno de una manera: uno te lo da quien cuida el pueblo, otro hay que **ganárselo** (una prueba corta)
+  y el tercero hay que **encontrarlo** (escondido en un sitio que no se ve a la primera).
+- **El equipo malo:** un grupo que caza criaturas (el **Gremio**). Idea abierta para pensar: capturaron a la **madre del cíclope**, y esa
+  es la razón del viaje. Es una idea con emoción; si se hace pesada, se cambia por algo más ligero.
+- **El guiño al cíclope de la Guarida:** una **estatua** en una ciudad y/o uno de los **legendarios** (el cíclope de agua del lago).
 
-## 6. Cómo se hace por dentro
+## 5. Secretos y legendarios (originales)
 
-- **Motor:** Godot 4 con GDScript. Mapas con TileMap (casillas de 16x16), cámara que sigue al jugador.
-- **Datos:** criaturas, ataques y objetos como archivos de datos, no escritos a mano en el código.
-- **Secretos:** un sistema sencillo de *marcas* ("ha hablado con la estatua 3 veces", "ha visto la botella") que los mapas consultan.
-- **Dibujo:** Pixelorama o LibreSprite (gratis) para el pixel art; las primeras versiones pueden usar formas simples y ya vendrá el arte.
-- **Repositorio aparte**, no dentro de la app. Los archivos grandes (imágenes, música) por separado.
+1. **Los Tres Vigías de los Sentidos** (el trío de los lagos): el *Oído* (lago del Silencio), la *Vista* (lago del Espejo, un cíclope de
+   agua) y el *Tacto* (lago de la Bruma). Cada uno exige algo distinto para dejarse ver.
+2. **Alba y Ocaso** (el dúo de la cueva profunda): la cueva solo se abre **al amanecer o al anochecer de verdad** (hora real del PC).
+3. **La Isla Bajamar:** solo aparece en los días de marea más baja del calendario. Vive el *Visitante*, una criatura de cristal de un cometa.
+4. **La Casa del Páramo:** de noche, con un objeto raro y hablando con el fantasma del pozo. Dentro duerme el *Insomnio*, que **solo se
+   consigue una vez por partida**.
+5. **Huevos de Pascua:** la estatua del cíclope, un mensaje en una botella, un personaje que recuerda lo que hiciste hace días, códigos
+   en un cartel que cambian el color de una criatura.
 
-## 7. Plan realista por fases
+## 6. Música
 
-0. **Preparar:** instalar Godot, un personaje que camina por un mapa pequeño.
-1. **Combate:** dos criaturas, cuatro ataques, un combate completo.
-2. **Capturar y equipo:** capturar, guardar, objetos, subir de nivel.
-3. **Primer pueblo + ruta + primera guarida.** Aquí ya se puede jugar un rato.
-4. **Sistema de secretos y de la hora real.** Primer secreto de verdad (la estatua).
-5. A partir de aquí: más mapas, más criaturas, los legendarios uno a uno.
+- Un tema por región y su versión nocturna (el mismo tema con otros instrumentos).
+- Una melodía corta de **leitmotiv** para los legendarios: al oírla sabes que "aquí hay algo".
+- Godot 4.3 tiene música interactiva: cambia de capa sin cortes al pasar de explorar a combatir.
+- Para componer gratis: **LMMS**, **BeepBox** (en el navegador), **Furnace** o **FamiStudio**. Música propia o con licencia libre (CC0).
 
-> Un juego así son **meses** de trabajo a ratos. Mejor una versión pequeña y redonda (1 región corta con 2-3 secretos) que una enorme a medias.
+## 7. Cómo se hace por dentro
 
-## 8. Cosas que tienes que decidir tú
+- Godot 4 con GDScript. Mapas con TileMap de 16x16, cámara que sigue al jugador, movimiento con WASD.
+- **Datos aparte:** criaturas, ataques y objetos en archivos de datos, para ajustar el equilibrio sin tocar código.
+- **Sistema de marcas** para los secretos ("habló con la estatua 3 veces", "vio la botella") que los mapas consultan.
+- **Pixel art** con Pixelorama o LibreSprite (gratis). Las primeras versiones, con formas simples.
+- **Repositorio aparte** de la Guarida.
 
-- ¿Concepto **A**, **B** o **C**? (o una mezcla)
-- ¿Tono: más **tierno** o más **oscuro**?
-- ¿Dibujo estilo **GBA** (pequeño y detallado) o algo más **moderno** y limpio?
-- ¿Solo para ti o algún día para compartir con Emma y amigos? (cambia lo que hay que cuidar con los derechos)
-- ¿Nombre provisional? Mientras tanto: **"Guarida"**.
+## 8. Qué es seguro y qué no, si algún día se enseña
+
+- **Para ti, en tu PC, no hay problema.** El riesgo aparece si algún día **se publica o se comparte**.
+- Las **reglas de un juego** (turnos, capturar, equipo de criaturas) no se pueden proteger como tal, pero **sí** los **nombres, dibujos,
+  música y personajes**. Todo lo nuestro es original, así que va bien.
+- Ojo con las **patentes**: que yo sepa, hay empresas grandes de este género que han demandado por patentes de mecánicas muy parecidas
+  a otros juegos de capturar criaturas. Por eso conviene que **nuestro combate y nuestra captura sean distintos** de la fórmula clásica.
+  No soy abogado: si el juego llega a mostrarse en público, habría que consultarlo antes.
+- Por eso las clases propias (arriba), una forma de "ganarse" a las criaturas que no sea tirar una bola, y evoluciones a nuestro modo.
+
+## 9. Plan por fases
+
+0. **Preparar:** instalar Godot y un personaje que camina con WASD por un mapa pequeño.
+1. **Un combate por turnos** completo con 2 criaturas.
+2. **Hacerse amigo de criaturas** (captura a nuestra manera), equipo e inventario.
+3. **Primer pueblo + ruta + primera guarida.** Ya se puede jugar un rato.
+4. **Sistema de secretos y hora real.** Primer secreto: la estatua.
+5. A partir de aquí: más zonas, más criaturas, los legendarios uno a uno.
+
+> Son **meses** a ratos. Mejor una versión pequeña y redonda (una región corta con 2 o 3 secretos) que una enorme a medias.
+
+## 10. Cosas por decidir
+
+- ¿Vista **desde arriba** (recomendada) o **de lado**?
+- ¿Cómo se **ganan** las criaturas, si no es con una bola? (amistad con comida, retos, ritmo…)
+- ¿Seguimos con **la madre del cíclope** como historia, o algo más ligero?
+- ¿Tono **tierno** o con algo de **oscuridad** a lo Hollow Knight?
+- ¿Nombre? Mientras tanto: **"Guarida"**.
 `;
 
 export const DOCS: Doc[] = [
-  { slug: "juego", title: "El juego: idea base", emoji: "🎮", summary: "Concepto, legendarios y secretos originales, música y plan por fases.", updated: "2026-12-12", body: JUEGO },
+  { slug: "juego", title: "El juego: idea base", emoji: "🎮", summary: "Exploración con WASD y combate por turnos: clases propias, 3 iniciales, secretos, música y plan.", updated: "2026-12-12", body: JUEGO },
 ];

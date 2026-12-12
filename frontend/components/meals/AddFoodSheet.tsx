@@ -472,6 +472,8 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
   const [picked, setPicked] = useState<PantryItem | null>(null);
   const [amount, setAmount] = useState(1);
   const [amountText, setAmountText] = useState("1");
+  const [mode, setMode] = useState<"ud" | "g">("ud");   // by units or by weight
+  const [gpuText, setGpuText] = useState("");
   const [deduct, setDeduct] = useState(true);
   const [kcal, setKcal] = useState("");
   const [saving, setSaving] = useState(false);
@@ -484,14 +486,37 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
   if (!items) return <p className="p-4 text-xs flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}><Loader2 size={13} className="animate-spin" /> Cargando la despensa…</p>;
 
   if (picked) {
-    const step = picked.unit === "g" || picked.unit === "ml" ? 50 : 1;
-    const total = picked.kcal_per_unit != null ? Math.round(picked.kcal_per_unit * amount) : null;
+    const weightUnit = picked.unit === "g" || picked.unit === "ml";
+    const gMode = !weightUnit && mode === "g";          // typing grams of a packet / unit
+    const gpu = picked.grams_per_unit;                   // grams in one unit
+    const units = gMode ? (gpu ? amount / gpu : null) : amount;
+    const step = gMode ? 10 : weightUnit ? 50 : 1;
+    const maxNow = gMode ? picked.quantity * (gpu ?? 0) : picked.quantity;
+    const total = picked.kcal_per_unit != null && units != null ? Math.round(picked.kcal_per_unit * units) : null;
+    function switchMode(m: "ud" | "g") {
+      setMode(m); localStorage.setItem(`mode:${picked!.item_id}`, m);
+      setAmt(m === "g" ? 50 : 1);
+    }
+    async function saveGpu() {
+      const g = num(gpuText); if (!g || !picked) return;
+      const { item_id, checked, last_bought, low, days_left, ...rest } = picked; void checked; void last_bought; void low; void days_left;
+      try {
+        // per-unit calories were for the old unit size: rescale them to the new size
+        const k = (v: number | null) => (v == null || !picked.grams_per_unit ? v : Math.round((v / picked.grams_per_unit) * g * 10) / 10);
+        await pantryApi.save(item_id, { ...rest, grams_per_unit: g, kcal_per_unit: k(rest.kcal_per_unit), protein_per_unit: k(rest.protein_per_unit),
+          carbs_per_unit: k(rest.carbs_per_unit), fat_per_unit: k(rest.fat_per_unit) });
+        const d = await pantryApi.items();
+        const fresh = d.items.find(x => x.item_id === item_id);
+        setItems(d.items.filter(x => x.quantity > 0)); if (fresh) setPicked(fresh);
+        setGpuText(""); toast.success(`Guardado: 1 ${picked.unit === "ud" ? "unidad" : picked.unit} = ${g} g`);
+      } catch { toast.error("No se pudo guardar"); }
+    }
     const manualKcal = num(kcal);
     async function consume() {
       if (!picked) return;
       setSaving(true);
       try {
-        const r = await pantryApi.consume(picked.item_id, amount, date, meal, total == null ? manualKcal ?? undefined : undefined, deduct);
+        const r = await pantryApi.consume(picked.item_id, gMode ? 1 : amount, date, meal, total == null ? manualKcal ?? undefined : undefined, deduct, gMode ? amount : undefined);
         toast.success(`${picked.name} apuntado`, { description: deduct ? `Quedan ${qty(r.item.quantity, r.item.unit)} en casa${r.added_to_list ? " · añadido a la lista de la compra" : ""}` : "La despensa se queda como estaba" });
         onDone();
       } catch (e) {
@@ -505,13 +530,52 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
           <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>{picked.name}</p>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>En casa: {qty(picked.quantity, picked.unit)}</p>
         </div>
+        {!weightUnit && (
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: "var(--surface-2)" }} role="group" aria-label="Medir en">
+            {([["ud", picked.unit === "ud" ? "Unidades" : picked.unit.charAt(0).toUpperCase() + picked.unit.slice(1) + "s"], ["g", "Gramos"]] as const).map(([k, label]) => (
+              <button key={k} onClick={() => switchMode(k)} className="py-1.5 rounded-lg text-xs font-bold"
+                style={mode === k ? { background: "var(--surface)", color: "var(--text-primary)" } : { color: "var(--text-muted)" }}>{label}</button>
+            ))}
+          </div>
+        )}
+        {gMode && !gpu && (
+          <div className="rounded-xl p-3 space-y-2" style={{ background: "var(--surface-2)" }}>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>¿Cuántos gramos tiene 1 {picked.unit === "ud" ? "unidad" : picked.unit} de este producto? (viene en el envase)</p>
+            <div className="flex gap-2">
+              <input value={gpuText} onChange={e => setGpuText(e.target.value)} inputMode="decimal" placeholder="500" className="flex-1 rounded-xl px-3 py-2 text-base outline-none" style={inputStyle} />
+              <button onClick={saveGpu} disabled={!num(gpuText)} className="px-4 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>Guardar</button>
+            </div>
+          </div>
+        )}
+        {gMode && gpu != null && (
+          <p className="text-center text-[11px]" style={{ color: "var(--text-muted)" }}>
+            1 {picked.unit === "ud" ? "unidad" : picked.unit} = {gpu} g
+            {gpu === 100 && " (¿es el peso real del envase? tócalo para corregirlo)"}
+            {" · "}<button onClick={() => setGpuText(String(gpu))} className="underline">cambiar</button>
+          </p>
+        )}
+        {gMode && gpu != null && gpuText && (
+          <div className="flex gap-2">
+            <input value={gpuText} onChange={e => setGpuText(e.target.value)} inputMode="decimal" className="flex-1 rounded-xl px-3 py-2 text-base outline-none" style={inputStyle} aria-label="Gramos por unidad" />
+            <button onClick={saveGpu} disabled={!num(gpuText)} className="px-4 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>Guardar</button>
+          </div>
+        )}
+        {gMode && (
+          <div className="flex justify-center gap-1.5">
+            {[25, 50, 100, 150].map(g => (
+              <button key={g} onClick={() => setAmt(g)} className="text-xs font-bold px-3 py-1.5 rounded-full"
+                style={amount === g ? { background: accents.main, color: "#fff" } : { background: "var(--surface-2)", color: "var(--text-muted)" }}>{g} g</button>
+            ))}
+          </div>
+        )}
         <div className="flex items-center justify-center gap-4">
           <button onClick={() => setAmt(Math.max(deduct ? step : 0.05, amount - (deduct ? step : step === 1 ? 0.5 : step)))} className="w-11 h-11 rounded-xl flex items-center justify-center"
             style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Menos"><Minus size={18} /></button>
           <input value={amountText} inputMode="decimal" aria-label="Cantidad"
             onChange={e => { setAmountText(e.target.value); const v = Number(e.target.value.replace(",", ".")); if (Number.isFinite(v) && v > 0) setAmount(v); }}
             className="text-3xl font-black tabular-nums w-28 text-center bg-transparent outline-none" style={{ color: "var(--text-primary)" }} />
-          <button onClick={() => setAmt(deduct ? Math.min(picked.quantity, amount + step) : amount + (step === 1 ? 0.5 : step))} className="w-11 h-11 rounded-xl flex items-center justify-center"
+          {gMode && <span className="text-xl font-black -ml-3" style={{ color: "var(--text-muted)" }}>g</span>}
+          <button onClick={() => setAmt(deduct ? Math.min(maxNow, amount + step) : amount + (step === 1 ? 0.5 : step))} className="w-11 h-11 rounded-xl flex items-center justify-center"
             style={{ background: "var(--surface-2)", color: "var(--text-primary)" }} aria-label="Más"><Plus size={18} /></button>
         </div>
         <label className="flex items-center justify-center gap-2 text-xs" style={{ color: "var(--text-muted)" }}>
@@ -520,7 +584,8 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
         </label>
         {total != null ? (
           <p className="text-center text-sm" style={{ color: "var(--text-muted)" }}><b style={{ color: accents.hl }}>{total} kcal</b>
-            {picked.protein_per_unit != null && ` · P ${Math.round(picked.protein_per_unit * amount)} g`}</p>
+            {picked.protein_per_unit != null && units != null && ` · P ${Math.round(picked.protein_per_unit * units)} g`}
+            {gMode && units != null && ` · ${String(Math.round(units * 100) / 100).replace(".", ",")} ${picked.unit === "ud" ? "ud" : picked.unit}`}</p>
         ) : (
           <label className="block text-xs" style={{ color: "var(--text-muted)" }}>Este producto no tiene calorías guardadas. ¿Cuántas son?
             <input value={kcal} onChange={e => setKcal(e.target.value)} inputMode="decimal" placeholder="kcal"
@@ -529,7 +594,7 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
         )}
         <div className="flex gap-2">
           <button onClick={() => setPicked(null)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={inputStyle}>Volver</button>
-          <button onClick={consume} disabled={saving || (total == null && manualKcal == null)}
+          <button onClick={consume} disabled={saving || (gMode && !gpu) || (total == null && manualKcal == null && !(gMode && !gpu))}
             className="flex-1 py-3 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: accents.main, color: "#fff" }}>
             {saving ? "Guardando…" : deduct ? "Apuntar y descontar" : "Apuntar"}
           </button>
@@ -549,7 +614,7 @@ function PantryTab({ date, meal, onDone }: { date: string; meal: Meal; onDone: (
         </p>
       )}
       {shown.map(i => (
-        <button key={i.item_id} onClick={() => { setPicked(i); setAmt(i.unit === "g" || i.unit === "ml" ? Math.min(100, i.quantity) : 1); setKcal(""); setDeduct(localStorage.getItem(`deduct:${i.item_id}`) !== "0"); }}
+        <button key={i.item_id} onClick={() => { const m = (localStorage.getItem(`mode:${i.item_id}`) as "ud" | "g" | null) ?? "ud"; setPicked(i); setMode(m); setGpuText(""); setAmt(i.unit === "g" || i.unit === "ml" ? Math.min(100, i.quantity) : m === "g" ? 50 : 1); setKcal(""); setDeduct(localStorage.getItem(`deduct:${i.item_id}`) !== "0"); }}
           className="w-full text-left flex items-center gap-3 py-2 px-1 rounded-lg row-hover">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>{i.name}</p>

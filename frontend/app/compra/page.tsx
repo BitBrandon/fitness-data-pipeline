@@ -425,7 +425,7 @@ function ItemSheet({ value, data, product, onClose, onSaved }: {
 
   /** Fill calories per unit from a product (per 100 g) and the grams of one unit. */
   function applyProduct(p: Product) {
-    const grams = n(f.grams) ?? (f.unit === "g" || f.unit === "ml" ? 1 : 100);
+    const grams = n(f.grams) ?? (f.unit === "g" || f.unit === "ml" ? 1 : p.package_g ?? 100);   // a packet counts as the whole packet when we know its weight
     const r = (v: number | null) => (v == null ? "" : String(Math.round(v * grams) / 100).replace(".", ","));
     const name = p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} ${p.brand}` : p.name;
     const category = p.category_hint && data.categories.includes(p.category_hint) ? p.category_hint : null;

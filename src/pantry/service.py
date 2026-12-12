@@ -318,22 +318,34 @@ def finish_shopping(household_id, username=None, prices=None, account_id=None):
     return {"bought": [i["name"] for i in bought], "expenses": expenses}
 
 
-def consume(household_id, username, item_id, amount, date, meal, kcal=None, deduct=True):
-    """Eat something from the pantry: log it in Monster Fit's meals and take it out of stock."""
+def consume(household_id, username, item_id, amount, date, meal, kcal=None, deduct=True, grams=None):
+    """Eat something from the pantry: log it in Monster Fit's meals and take it out of stock.
+    With `grams` the amount is given by weight (50 g of a 500 g packet = 0.1 packets)."""
     item = _get(household_id, item_id)
-    amount = _num(amount, "la cantidad", required=True, minimum=0.01)
+    by_weight = grams is not None
+    if by_weight:
+        grams = _num(grams, "los gramos", required=True, minimum=0.1)
+        if item["unit"] in ("g", "ml"):
+            amount = grams
+        elif item["grams_per_unit"]:
+            amount = grams / item["grams_per_unit"]
+        else:
+            raise PantryError(f"No sé cuántos gramos tiene una unidad de «{item['name']}»: indícalo en la despensa (editar el producto).")
+    amount = _num(amount, "la cantidad", required=True, minimum=0.0001) if by_weight else _num(amount, "la cantidad", required=True, minimum=0.01)
     per = lambda key: None if item[key] is None else round(item[key] * amount, 1)
     total_kcal = per("kcal_per_unit") if kcal is None else _num(kcal, "las calorías", required=True)
+    if by_weight and item["unit"] not in ("g", "ml"):
+        amount = round(amount, 4)
     if total_kcal is None:
         raise PantryError(f"«{item['name']}» no tiene calorías por unidad: indícalas.")
-    grams = per("grams_per_unit")
-    if grams is None and item["unit"] in ("g", "ml"):
-        grams = amount
+    eaten = grams if by_weight else per("grams_per_unit")
+    if eaten is None and item["unit"] in ("g", "ml"):
+        eaten = amount
     unit = "" if item["unit"] == "ud" else f" {item['unit']}"
     entry_id = nutrition.save_entry(username, {
         "entry_id": f"f_{uuid.uuid4().hex[:16]}", "date": date, "meal": meal,
-        "name": f"{item['name']}" + (f" × {amount:g}{unit}" if amount != 1 or unit else ""),
-        "grams": grams, "kcal": total_kcal, "protein_g": per("protein_per_unit"), "carbs_g": per("carbs_per_unit"),
+        "name": f"{item['name']}" + (f" × {grams:g} g" if by_weight and item["unit"] not in ("g", "ml") else f" × {amount:g}{unit}" if amount != 1 or unit else ""),
+        "grams": eaten, "kcal": total_kcal, "protein_g": per("protein_per_unit"), "carbs_g": per("carbs_per_unit"),
         "fat_g": per("fat_per_unit"), "source": "despensa", "code": item["code"],
     })
     if not deduct:  # e.g. 2 slices of a packet of cheese: log the meal, leave the stock alone

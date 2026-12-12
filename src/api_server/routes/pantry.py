@@ -67,6 +67,7 @@ class ConsumeIn(BaseModel):
     meal: str
     kcal: Optional[float] = None  # only when the product has no calories per unit
     deduct: bool = True           # False: log the meal without taking it out of the pantry
+    grams: Optional[float] = None  # eaten by weight (50 g of a 500 g packet): amount is then ignored
 
 
 @router.get("/items")
@@ -274,4 +275,4 @@ def expense(body: ExpenseIn, h=Depends(household)):
 @router.post("/items/{item_id}/consume")
 def consume(item_id: str, body: ConsumeIn, h=Depends(household)):
     """Eat it: logs the food in the meal log (Monster Fit) and takes it out of the pantry."""
-    return _run(service.consume, h[0], h[1], item_id, body.amount, body.date, body.meal, body.kcal, body.deduct)
+    return _run(service.consume, h[0], h[1], item_id, body.amount, body.date, body.meal, body.kcal, body.deduct, body.grams)

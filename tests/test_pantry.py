@@ -139,6 +139,19 @@ class PantryTest(TempDbTest):
         self.assertEqual(two["item"]["quantity"], 7)
         self.assertEqual(nutrition.day("brandon", "2026-12-10")["totals"]["kcal"], 540)
 
+    def test_consume_by_weight_from_a_packet(self):
+        muesli = self.item("Muesli", unit="paquete", quantity=1, grams_per_unit=500, kcal_per_unit=1750, protein_per_unit=50)
+        r = service.consume(H, "ana", muesli, 1, "2026-12-12", "desayuno", grams=60)
+        self.assertEqual(r["item"]["quantity"], 0.88)                     # 60 g of 500 g = 0.12 packets
+        entry = nutrition.day("ana", "2026-12-12")["meals"]["desayuno"][0]
+        self.assertEqual((entry["name"], entry["grams"], entry["kcal"], entry["protein_g"]), ("Muesli × 60 g", 60, 210, 6))
+        nogram = self.item("Cosa", quantity=2, kcal_per_unit=100)
+        with self.assertRaises(PantryError):
+            service.consume(H, "ana", nogram, 1, "2026-12-12", "cena", grams=30)
+        rice = self.item("Arroz suelto", unit="g", quantity=1000, kcal_per_unit=3.5)
+        r2 = service.consume(H, "ana", rice, 1, "2026-12-12", "comida", grams=150)
+        self.assertEqual(r2["item"]["quantity"], 850)
+
     def test_consume_without_calories_needs_them(self):
         bread = self.item("Pan", quantity=2)
         with self.assertRaises(PantryError):

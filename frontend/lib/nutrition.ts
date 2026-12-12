@@ -21,6 +21,8 @@ export type Product = {
   code: string | null; name: string; brand: string | null; kcal_100g: number;
   protein_100g: number | null; carbs_100g: number | null; fat_100g: number | null;
   serving_size: string | null; image_url: string | null;
+  /** Weight of the whole package in grams, when Open Food Facts knows it. */
+  package_g?: number | null;
   /** Shopping list only: pantry section guessed from the database the product came from. */
   category_hint?: string | null;
   /** Common food from our own table (huevo frito...) rather than a packaged product. */

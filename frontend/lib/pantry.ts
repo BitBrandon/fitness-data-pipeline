@@ -108,6 +108,7 @@ export const pantryApi = {
     send<{ bought: string[]; expenses: { category: string; amount: number }[] }>("POST", "/pantry/finish", { prices, account_id: accountId }),
   expense: (lines: { item_id: string; amount: number }[], accountId: string) =>
     send<{ expenses: { category: string; amount: number }[] }>("POST", "/pantry/expense", { lines, account_id: accountId }),
-  consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number, deduct = true) =>
-    send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal, deduct }),
+  /** grams: eaten by weight (50 g of a 500 g packet); then `amount` is ignored. */
+  consume: (itemId: string, amount: number, date: string, meal: Meal, kcal?: number, deduct = true, grams?: number) =>
+    send<{ entry_id: string; item: PantryItem; added_to_list: boolean }>("POST", `/pantry/items/${id(itemId)}/consume`, { amount, date, meal, kcal, deduct, grams }),
 };

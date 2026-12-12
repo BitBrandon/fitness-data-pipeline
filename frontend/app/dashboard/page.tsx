@@ -10,6 +10,7 @@ import { useTheme } from "@/lib/theme";
 import { AlertTriangle, ChartLine, Dumbbell, Flame, Play, Scale } from "lucide-react";
 import { toast } from "sonner";
 import NumberFlow from "@number-flow/react";
+import { extraApi } from "@/lib/extra";
 import { loadActive, newWorkout, saveActive } from "@/lib/training";
 
 const DEFAULT_STEP_GOAL    = 8000;
@@ -153,6 +154,13 @@ export default function Dashboard() {
   const router = useRouter();
   const [training, setTraining] = useState(false);  // a workout in progress on this phone
   useEffect(() => { setTraining(!!loadActive()); }, []);
+  // exercise the watch does not count + the injury note
+  const [extraKcal, setExtraKcal] = useState(0);
+  const [injury, setInjury] = useState("");
+  useEffect(() => {
+    extraApi.list(1).then(r => setExtraKcal(r.reduce((a, e) => a + e.kcal, 0))).catch(() => {});
+    extraApi.getInjury().then(setInjury).catch(() => {});
+  }, []);
 
   function startTraining() {
     if (!loadActive()) saveActive(newWorkout());
@@ -255,6 +263,11 @@ export default function Dashboard() {
               {greeting()}{username ? <>,<br /><span style={{ color: "var(--c-hl)" }}>{username.charAt(0).toUpperCase() + username.slice(1)}</span></> : ""}
             </h1>
           </div>
+          {injury && (
+            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold shrink-0 max-w-[45%]" style={{ background: "#FF9F0A22", color: "#FF9F0A" }} title={injury}>
+              <span>🩹</span><span className="truncate">{injury}</span>
+            </span>
+          )}
           {streak > 0 && (
             <span className="flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-black shrink-0"
               style={{ background: `${accents.hl2}22`, color: accents.hl2 }}>
@@ -302,7 +315,7 @@ export default function Dashboard() {
               <span>⚡ <strong style={{ color: "var(--text-primary)" }}>{today.active_minutes}</strong> min activos</span>
             )}
             {today?.calories != null && (
-              <span>🔥 <strong style={{ color: "var(--text-primary)" }}>{Math.round(today.calories).toLocaleString("es-ES")}</strong> kcal</span>
+              <span>🔥 <strong style={{ color: "var(--text-primary)" }}>{Math.round(today.calories).toLocaleString("es-ES")}</strong> kcal{extraKcal > 0 && <b style={{ color: "var(--c-hl)" }}> +{extraKcal} extra</b>}</span>
             )}
           </div>
 

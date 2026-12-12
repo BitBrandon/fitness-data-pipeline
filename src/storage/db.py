@@ -130,6 +130,16 @@ TABLES = {
          "fat_per_unit", "code", "last_bought", "updated_at", "price", "expires"],
         ["household_id", "item_id"],
     ),
+    # Exercise the watch does not see (punching bag, push-ups at home...): described in words, calories estimated
+    "extra_activity": (
+        ["user_id", "entry_id", "date", "title", "minutes", "kcal", "detail", "created_at"],
+        ["user_id", "entry_id"],
+    ),
+    # Small per-user settings stored on the server (the coach needs them): "injury" -> text
+    "user_prefs": (
+        ["user_id", "key", "value"],
+        ["user_id", "key"],
+    ),
     # Notes to myself about the app ("esto no me gusta", "falta esto"); the developer reads them next session
     "feedback_notes": (
         ["user_id", "note_id", "created_at", "kind", "text", "done"],
@@ -147,7 +157,7 @@ TABLES = {
     ),
 }
 
-_TEXT_COLUMNS = {"key", "role", "note_id", "kind", "text", "created_at", "expires", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
+_TEXT_COLUMNS = {"key", "value", "title", "detail", "role", "note_id", "kind", "text", "created_at", "expires", "username", "password_hash", "csv_path", "hevy_api_key", "user_id", "date",
                  "workout", "exercise", "week", "summary_text", "source",
                  "exercise_id", "name", "muscle", "equipment", "kind", "routine_id", "notes",
                  "updated_at", "session_id", "title", "started_at", "ended_at", "set_type",

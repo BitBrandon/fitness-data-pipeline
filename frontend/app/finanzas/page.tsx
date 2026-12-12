@@ -13,6 +13,8 @@ import { Dashboard, Movement, PERIOD_LABEL, Setup, advisorApi, euros, financeApi
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
+// money colours: green when it is good, red when it is in the red (bright enough to read on the magenta hero)
+const GREEN = "#5CFFA0", RED = "#FF8A80";
 const tooltip = { background: "var(--tooltip-bg)", border: "1px solid var(--border-col)", borderRadius: 12, fontSize: 12, color: "var(--tooltip-text)" };
 
 function Section({ title, action, children, delay = 0 }: { title: string; action?: React.ReactNode; children: React.ReactNode; delay?: number }) {
@@ -152,7 +154,7 @@ export default function FinanzasHome() {
         </div>
         <div className="flex items-end justify-between gap-3 mt-3">
           <div>
-            <AnimatedEuros value={month.saved} className="text-5xl font-black tabular-nums block" />
+            <AnimatedEuros value={month.saved} className="text-5xl font-black tabular-nums block" style={{ color: month.saved < 0 ? RED : month.saved > 0 ? GREEN : "#fff", textShadow: "0 2px 14px rgba(0,0,0,0.35)" }} />
             <p className="text-[11px] mt-1 flex items-center gap-1 opacity-90">
               {vsPrev != null && (vsPrev > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
               {vsPrev == null ? "Sin datos del mes pasado" : `Gastas ${Math.abs(vsPrev)}% ${vsPrev > 0 ? "más" : "menos"} que el mes pasado a estas alturas`}
@@ -161,10 +163,11 @@ export default function FinanzasHome() {
           <div className="absolute -right-8 top-16 opacity-30 pointer-events-none"><MonsterScene kind="finanzas" size={220} /></div>
         </div>
         <div className="grid grid-cols-3 gap-2 mt-4">
-          {[["Gastado", month.spent], ["Ingresos", month.income], ["Saldo total", d.balance]].map(([label, v]) => (
-            <div key={label as string} className="rounded-2xl px-3 py-2" style={{ background: "rgba(255,255,255,0.16)" }}>
+          {([["Gastado", month.spent, month.spent > month.income ? RED : "#fff"], ["Ingresos", month.income, month.income > 0 ? GREEN : "#fff"],
+            ["Saldo total", d.balance, d.balance < 0 ? RED : d.balance > 0 ? GREEN : "#fff"]] as [string, number, string][]).map(([label, v, color]) => (
+            <div key={label} className="rounded-2xl px-3 py-2" style={{ background: "rgba(255,255,255,0.16)" }}>
               <p className="text-[10px] uppercase tracking-wider opacity-80">{label}</p>
-              <p className="text-sm font-black tabular-nums">{euros(v as number, false)}</p>
+              <p className="text-sm font-black tabular-nums" style={{ color }}>{euros(v, false)}</p>
             </div>
           ))}
         </div>
@@ -343,7 +346,7 @@ export default function FinanzasHome() {
             <Landmark size={14} style={{ color: "var(--text-muted)" }} />
             <span className="flex-1 truncate" style={{ color: "var(--text-primary)" }}>{a.name}</span>
             <span className="text-[11px] capitalize" style={{ color: "var(--text-muted)" }}>{a.owner === "comun" ? "común" : a.owner}</span>
-            <span className="font-bold tabular-nums" style={{ color: a.balance < 0 ? "#FF3B30" : "var(--text-primary)" }}>{euros(a.balance)}</span>
+            <span className="font-bold tabular-nums" style={{ color: a.balance < 0 ? "#FF3B30" : a.balance > 0 ? "#00C950" : "var(--text-primary)" }}>{euros(a.balance)}</span>
           </div>
         ))}
       </Section>

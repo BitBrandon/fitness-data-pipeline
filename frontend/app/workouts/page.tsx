@@ -11,6 +11,8 @@ import {
   pendingCount, routineFromSession, saveActive, trainingApi, workoutFromRoutine, workoutFromSession,
 } from "@/lib/training";
 import { toast } from "sonner";
+import ExtraActivitySheet from "@/components/training/ExtraActivitySheet";
+import { Extra, extraApi } from "@/lib/extra";
 
 // ── date helpers ──────────────────────────────────────────────────────────────
 const MONTHS: Record<string, number> = {
@@ -91,6 +93,10 @@ export default function WorkoutsPage() {
   const [prs,       setPrs]       = useState<PrRow[]>([]);
   const [summary,   setSummary]   = useState<ExSummaryRow[]>([]);
   const [loading,   setLoading]   = useState(true);
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const loadExtras = useCallback(() => extraApi.list(30).then(setExtras).catch(() => {}), []);
+  useEffect(() => { loadExtras(); }, [loadExtras]);
   const [tab,       setTab]       = useState<Tab>("rutinas");
   const [expanded,  setExpanded]  = useState<Set<string>>(new Set());
   const [selExercise, setSelExercise] = useState<string>("");
@@ -244,6 +250,24 @@ export default function WorkoutsPage() {
           </div>
           <span className="text-2xl text-white">{active ? "▶" : "+"}</span>
         </button>
+        {/* exercise the watch does not see */}
+        <div className="rounded-2xl p-4 space-y-2" style={{ background: "var(--surface)", border: "1px solid var(--border-col)" }}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-black" style={{ color: "var(--text-primary)" }}>Ejercicio sin reloj</p>
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>Saco de boxeo, flexiones, lo que no cuenta el reloj</p>
+            </div>
+            <button onClick={() => setExtraOpen(true)} className="px-3 py-2 rounded-xl text-sm font-bold shrink-0" style={{ background: accents.main, color: "#fff" }}>+ Añadir</button>
+          </div>
+          {extras.slice(0, 4).map(e => (
+            <div key={e.entry_id} className="flex items-center gap-2 text-sm py-1" style={{ borderTop: "1px solid var(--border-col)", color: "var(--text-primary)" }}>
+              <span className="flex-1 min-w-0 truncate">{e.title} <span className="text-xs" style={{ color: "var(--text-muted)" }}>· {new Date(`${e.date}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></span>
+              <b className="tabular-nums" style={{ color: accents.hl }}>{e.kcal} kcal</b>
+              <button onClick={() => extraApi.remove(e.entry_id).then(loadExtras)} aria-label="Borrar" className="text-lg leading-none" style={{ color: "var(--text-muted)" }}>×</button>
+            </div>
+          ))}
+        </div>
+        {extraOpen && <ExtraActivitySheet onClose={() => setExtraOpen(false)} onSaved={loadExtras} />}
         {pending > 0 && (
           <p className="text-xs text-center" style={{ color: accents.hl2 }}>
             {pending} entreno(s) guardados en el móvil, pendientes de enviar. Se reintentará al volver con conexión.

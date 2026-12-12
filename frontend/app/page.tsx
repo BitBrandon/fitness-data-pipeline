@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowDownRight, ArrowUpRight, Dumbbell, Lightbulb, LogOut, Plus, ScanBarcode, Utensils, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BookOpen, Dumbbell, Gamepad2, Lightbulb, LogOut, Settings } from "lucide-react";
 import MonsterLogo from "@/components/MonsterLogo";
 import MonsterScene, { type Mood, type SceneKind } from "@/components/launcher/MonsterScenes";
 import ThemePicker from "@/components/ThemePicker";
@@ -38,7 +38,7 @@ function ModuleCard({ cardRef, onClick, color, delay, title, tagline, scene, moo
       <span className="absolute rounded-[1.8rem] overflow-hidden block"
         style={{ inset: hero ? 2 : 0, background: `radial-gradient(120% 90% at 0% 0%, ${color}66 0%, transparent 60%), radial-gradient(90% 70% at 100% 100%, ${color}33 0%, transparent 70%), #0d0814`,
           boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 50px -20px ${color}`, border: hero ? "none" : `1px solid ${color}44` }}>
-        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10 opacity-70" : "-right-9 -bottom-7 opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} mood={mood} /></span>
+        <span className={`absolute pointer-events-none ${hero ? "-right-16 -bottom-10" : "-right-9 -bottom-7"} ${mood !== "normal" ? "opacity-90" : hero ? "opacity-70" : "opacity-45"}`}><MonsterScene kind={scene} size={hero ? 250 : 150} mood={mood} /></span>
       </span>
       <span className="relative block p-5 h-full">
         <span className="flex items-start justify-between">
@@ -216,16 +216,24 @@ export default function MonsterAppHome() {
           <ArrowUpRight size={16} style={{ color: "var(--text-muted)" }} />
         </motion.button>
 
+        <motion.button onClick={() => router.push("/ideas")} className="w-full mt-3 rounded-2xl p-4 flex items-center gap-3 text-left glass"
+          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38, duration: 0.6, ease: EASE }} whileTap={{ scale: 0.98 }}>
+          <BookOpen size={20} style={{ color: "var(--c-hl)" }} className="shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold" style={{ color: "var(--text-primary)" }}>Cuaderno de ideas</span>
+            <span className="block text-xs truncate" style={{ color: "var(--text-muted)" }}>El juego, notas y documentos</span>
+          </span>
+          <ArrowUpRight size={16} style={{ color: "var(--text-muted)" }} />
+        </motion.button>
+
         <motion.div className="mt-7" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.6, ease: EASE }}>
           <p className="text-xs font-bold uppercase tracking-[0.14em] mb-3" style={{ color: "var(--text-muted)" }}>Atajos</p>
           <div className="flex gap-2.5 overflow-x-auto -mx-5 px-5 pb-1">
             {[
-              { label: "Apuntar comida", icon: <Utensils size={16} />, href: "/meals" },
-              { label: "Empezar entreno", icon: <Dumbbell size={16} />, href: "/workouts" },
-              { label: "Nuevo gasto", icon: <Wallet size={16} />, href: "/finanzas/movimientos?nuevo=1" },
-              { label: "Escanear producto", icon: <ScanBarcode size={16} />, href: "/compra" },
-              { label: "Añadir a la lista", icon: <Plus size={16} />, href: "/compra" },
               { label: "Anotar una mejora", icon: <Lightbulb size={16} />, href: "#buzon" },
+              { label: "Ideas del juego", icon: <Gamepad2 size={16} />, href: "/ideas/juego" },
+              { label: "Cuaderno de ideas", icon: <BookOpen size={16} />, href: "/ideas" },
+              { label: "Sistema y ajustes", icon: <Settings size={16} />, href: "/sistema" },
             ].map(a => (
               <button key={a.label} onClick={() => (a.href === "#buzon" ? setNotes(true) : router.push(a.href))} className="glass shrink-0 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
                 style={{ color: "var(--text-primary)" }}>

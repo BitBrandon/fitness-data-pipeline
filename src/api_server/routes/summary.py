@@ -10,6 +10,7 @@ from src.nutrition import service as nutrition
 from src.pantry import service as pantry
 from src.storage import finance as households
 from src.storage import repositories, training
+from src.training import extra
 
 router = APIRouter(prefix="/summary", tags=["summary"])
 STEP_GOAL = 8000  # soft reference for the monster's mood, not a stored goal
@@ -42,7 +43,10 @@ def week(username: str = Depends(get_current_user)):
     sessions = training.list_sessions(username, limit=400)
     trained_now = sum(1 for s in sessions if inside(s["started_at"], this_start, today))
     trained_prev = sum(1 for s in sessions if inside(s["started_at"], prev_start, prev_end))
-    trained_today = any(str(s["started_at"])[:10] == today.isoformat() for s in sessions)
+    extras = extra.listing(username, prev_start.isoformat(), today.isoformat())
+    trained_now += sum(1 for e in extras if inside(e["date"], this_start, today))
+    trained_prev += sum(1 for e in extras if inside(e["date"], prev_start, prev_end))
+    trained_today = any(str(s["started_at"])[:10] == today.isoformat() for s in sessions) or any(e["date"] == today.isoformat() for e in extras)
     steps_today = next((r.get("steps") or 0 for r in activity if r["date"] == today.isoformat()), 0)
 
     hid = households.household_of(username)
@@ -52,12 +56,21 @@ def week(username: str = Depends(get_current_user)):
 
     # monsters' mood
     low = [i for i in pantry.list_items(hid) if i["low"] and not i["on_list"]]
-    over = []
+    over, money_mood = [], "normal"
     if has_money:
-        over = [c for c in finance.dashboard(hid)["by_category"] if c["budget"] and c["spent"] > c["budget"]]
+        dash = finance.dashboard(hid)
+        over = [c for c in dash["by_category"] if c["budget"] and c["spent"] > c["budget"]]
+        month, prev = dash["month"], dash["prev_month"]
+        pace_high = prev["spent_same_period"] > 0 and month["spent"] > prev["spent_same_period"] * 1.1   # spending faster than last month
+        if over or dash["balance"] < 0 or (month["saved"] < 0 and pace_high):
+            money_mood = "angry"                      # over a budget, overdrawn, or in the red and spending faster than before
+        elif month["saved"] < 0:
+            money_mood = "worried"                    # in the red this month (normal until payday), pace as usual
+        elif month["spent"] > 0:
+            money_mood = "happy"
     moods = {
         "fit": "happy" if trained_today or steps_today >= STEP_GOAL else "normal",
-        "finanzas": "worried" if over else "normal",
+        "finanzas": money_mood,
         "compra": "worried" if len(low) >= 3 else "normal",
     }
     return {
@@ -67,5 +80,7 @@ def week(username: str = Depends(get_current_user)):
         "activity": {"avg_steps": steps_now, "prev_avg_steps": steps_prev},
         "money": {"spent": spent_now, "prev_spent": spent_prev},
         "expiring": pantry.expiring(hid),
+        "injury": extra.get_pref(username, "injury"),
+        "extra_kcal_today": round(sum(e["kcal"] for e in extras if e["date"] == today.isoformat())),
         "moods": moods,
     }

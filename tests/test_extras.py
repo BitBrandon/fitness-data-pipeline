@@ -60,6 +60,36 @@ class ExtrasTest(unittest.TestCase):
         self.assertTrue({"nutrition", "training", "activity", "money", "expiring", "moods"} <= set(data))
         self.assertIn(data["moods"]["fit"], ("happy", "normal"))
 
+    def test_exercise_without_the_watch(self):
+        from src.training import extra
+        reply = '{"items": [{"name": "Saco de boxeo", "minutes": 10, "kcal": 110}, {"name": "Flexiones", "minutes": 4, "kcal": 30}], "notes": "Supuesto 80 kg"}'
+        with mock.patch.object(extra, "chat", return_value="Claro: " + reply):
+            r = self.client.post("/extra-activity/estimate", json={"text": "10 min de saco y 3x10 flexiones"})
+        self.assertEqual((r.status_code, r.json()["kcal"], r.json()["minutes"]), (200, 140, 14))
+        self.assertEqual(self.client.post("/extra-activity/estimate", json={"text": "x"}).status_code, 400)
+        with mock.patch.object(extra, "chat", return_value="no sé"):
+            self.assertEqual(self.client.post("/extra-activity/estimate", json={"text": "hice cosas raras"}).status_code, 400)
+        today = date.today().isoformat()
+        eid = self.client.post("/extra-activity", json={"title": "Saco + flexiones", "kcal": 140, "minutes": 14, "items": r.json()["items"]}).json()["entry_id"]
+        self.assertEqual(self.client.post("/extra-activity", json={"kcal": 0}).status_code, 400)
+        listing = self.client.get("/extra-activity?days=7").json()
+        self.assertEqual((listing[0]["date"], listing[0]["kcal"], len(listing[0]["items"])), (today, 140, 2))
+        self.assertEqual(self.client.get("/summary/week").json()["extra_kcal_today"], 140)
+        self.assertEqual(self.client.get("/summary/week").json()["training"]["sessions"], 1)     # it counts as a training day
+        self.assertEqual(self.client.get("/summary/week").json()["moods"]["fit"], "happy")        # trained today
+        self.assertEqual(self.client.delete(f"/extra-activity/{eid}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/extra-activity/{eid}").status_code, 400)
+
+    def test_injury_pref_reaches_the_coach(self):
+        self.assertEqual(self.client.get("/prefs/injury").json()["value"], "")
+        self.client.put("/prefs/injury", json={"value": "esguince de tobillo, sin pádel"})
+        self.assertEqual(self.client.get("/prefs/injury").json()["value"], "esguince de tobillo, sin pádel")
+        from src.ai import wellness_agent
+        self.assertIn("esguince de tobillo", wellness_agent.build_context("ana"))
+        self.client.put("/prefs/injury", json={"value": ""})
+        self.assertNotIn("esguince", wellness_agent.build_context("ana"))
+        self.assertEqual(self.client.get("/prefs/otra").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

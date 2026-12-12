@@ -8,7 +8,7 @@ import { motion } from "motion/react";
 
 export type SceneKind = "fit" | "finanzas" | "compra";
 /** How the monster feels: it follows how you are doing (goal met, budget exceeded, shelves empty...). */
-export type Mood = "normal" | "happy" | "worried";
+export type Mood = "normal" | "happy" | "worried" | "angry";
 
 const T = 4.2; // seconds per loop
 const loop = (times: number[]) => ({ duration: T, repeat: Infinity, ease: "easeInOut" as const, times });
@@ -51,6 +51,8 @@ function Head({ look, squint = 0, brow, mouth, eye, mood = "normal" }: {
 }) {
   const stroke = { stroke: "var(--c-light)", strokeWidth: 2.7, strokeLinecap: "round" as const, fill: "none" };
   if (!brow && mood === "happy") brow = <path d="M15.5 17.5 Q24 12.5 32.5 17.5" {...stroke} />;
+  if (!brow && mood === "angry") brow = <path d="M13.5 15 L22 20.5 M34.5 15 L26 20.5" {...stroke} strokeWidth={3.2} />;
+  if (!mouth && mood === "angry") mouth = <path d="M15 42 Q24 35.5 33 42" stroke="var(--c-hl)" strokeWidth="2" strokeLinecap="round" fill="none" />;
   if (!brow && mood === "worried") brow = <path d="M14.5 21 L21 16.5 M33.5 21 L27 16.5" {...stroke} />;
   if (!mouth && mood === "happy") mouth = <path d="M14 36.5 Q24 47 34 36.5 Z" fill="#0A0A0A" stroke="var(--c-hl)" strokeWidth="1.8" strokeLinejoin="round" />;
   if (!mouth && mood === "worried") mouth = <path d="M15 40.5 Q19.5 36.5 24 40.5 T33 40.5" stroke="var(--c-hl)" strokeWidth="1.9" strokeLinecap="round" fill="none" />;
@@ -107,6 +109,16 @@ function MoodFx({ mood }: { mood: Mood }) {
           <motion.rect key={i} x={14 + ((i * 37) % 132)} y="-4" width="4.5" height="7" rx="1" fill={colors[i % colors.length]}
             animate={{ y: [0, 120], rotate: [0, 260 + i * 20], opacity: [0, 1, 1, 0] }}
             transition={{ duration: 2.6 + (i % 4) * 0.4, repeat: Infinity, delay: (i * 0.23) % 2.4, ease: "easeIn" }} />
+        ))}
+      </g>
+    );
+  }
+  if (mood === "angry") {   // steam puffing out of his horns
+    return (
+      <g>
+        {[0, 1].map(k => (
+          <motion.circle key={k} cx={k ? 112 : 50} cy="30" r="4" fill="#FF3B30"
+            animate={{ y: [0, -22], opacity: [0.8, 0], scale: [0.6, 1.8] }} transition={{ duration: 1.5, repeat: Infinity, delay: k * 0.6 }} />
         ))}
       </g>
     );

@@ -138,6 +138,16 @@ def build_context(username: str) -> str:
 
     lines += _nutrition_block(username)
     lines += _pantry_block(username)
+    try:
+        from src.training import extra
+        injury = extra.get_pref(username, "injury")
+        week = extra.listing(username, (today - timedelta(days=6)).isoformat(), today.isoformat())
+        if injury:
+            lines.append(f"\nLESIÓN / LIMITACIÓN ACTUAL: {injury}. Adapta los consejos de entreno y de calorías a eso.")
+        if week:
+            lines.append("\nEJERCICIO SIN RELOJ (últimos 7 días, calorías estimadas): " + "; ".join(f"{e['date']} {e['title']} ~{e['kcal']} kcal" for e in week[:8]))
+    except Exception:
+        pass
     return "\n".join(lines)
 
 

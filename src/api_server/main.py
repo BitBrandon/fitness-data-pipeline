@@ -21,6 +21,7 @@ from src.api_server.routes.nutrition import router as nutrition_router
 from src.api_server.routes.finance import router as finance_router
 from src.api_server.routes.pantry import router as pantry_router
 from src.api_server.routes.admin import router as admin_router
+from src.api_server.routes.extra import router as extra_router
 from src.api_server.routes.feedback import router as feedback_router
 from src.api_server.routes.summary import router as summary_router
 from src.api_server.routes.debug import router as debug_router
@@ -105,6 +106,7 @@ app.include_router(pantry_router)
 app.include_router(sync_router)
 app.include_router(ai_router)
 app.include_router(admin_router)
+app.include_router(extra_router)
 app.include_router(feedback_router)
 app.include_router(summary_router)
 app.include_router(debug_router)

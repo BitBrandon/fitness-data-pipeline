@@ -55,7 +55,7 @@ export default function CuentasPage() {
                 {ACCOUNT_KIND_LABEL[a.kind]} · {a.owner === "comun" ? "Común" : a.owner}
               </p>
             </div>
-            <span className="text-sm font-black tabular-nums" style={{ color: a.balance < 0 ? "#FF3B30" : "var(--text-primary)" }}>{euros(a.balance)}</span>
+            <span className="text-sm font-black tabular-nums" style={{ color: a.balance < 0 ? "#FF3B30" : a.balance > 0 ? "#00C950" : "var(--text-primary)" }}>{euros(a.balance)}</span>
             <Pencil size={13} style={{ color: "var(--text-muted)" }} />
           </button>
         ))}

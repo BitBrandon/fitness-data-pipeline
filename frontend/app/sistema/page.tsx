@@ -12,6 +12,7 @@ import { useSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
 import { AdminUser, Status, adminApi } from "@/lib/admin";
 import FeedbackSheet from "@/components/FeedbackSheet";
+import { extraApi } from "@/lib/extra";
 
 const card = { background: "var(--surface)", border: "1px solid var(--border-col)" };
 const input = { background: "var(--surface-2)", color: "var(--text-primary)", border: "1px solid var(--border-col)" };
@@ -42,6 +43,12 @@ export default function SistemaPage() {
   const [form, setForm] = useState({ username: "", password: "", share: false });
   const [adding, setAdding] = useState(false);
   const [notes, setNotes] = useState(false);
+  const [injury, setInjury] = useState("");
+  useEffect(() => { extraApi.getInjury().then(setInjury).catch(() => {}); }, []);
+  async function saveInjury() {
+    try { setInjury(await extraApi.setInjury(injury)); toast.success(injury.trim() ? "Lesión anotada: el coach lo tendrá en cuenta" : "Sin lesión"); }
+    catch (e) { toast.error((e as Error).message); }
+  }
 
   const loadStatus = useCallback(async (refresh = false) => {
     setChecking(true);
@@ -122,6 +129,14 @@ export default function SistemaPage() {
             Has entrado como <b>{me?.username ?? "…"}</b>{isAdmin && <span className="ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--c-hl)", color: "#1a1200" }}>administrador</span>}
           </p>
           <PasswordSection />
+          <div className="space-y-1.5">
+            <p className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: "var(--c-main)" }}>Lesión o limitación actual</p>
+            <div className="flex gap-2">
+              <input value={injury} onChange={e => setInjury(e.target.value)} onKeyDown={e => e.key === "Enter" && saveInjury()} placeholder="Ej.: esguince de tobillo, sin pádel" className={inputClass} style={input} />
+              <button onClick={saveInjury} className="px-4 rounded-xl text-sm font-black" style={{ background: accents.main, color: "#fff" }}>Guardar</button>
+            </div>
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>El coach la tiene en cuenta y se ve en tu panel de Fit. Vacío = sin lesión.</p>
+          </div>
           <button onClick={() => setNotes(true)} className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl text-sm" style={{ ...input }}>
             <span>💡 Buzón de mejoras (apuntar ideas o fallos)</span><span style={{ color: "var(--text-muted)" }}>→</span>
           </button>
